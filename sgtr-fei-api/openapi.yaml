@@ -1,0 +1,3007 @@
+openapi: 3.0.0
+info:
+  title: SGTR-FEI API - Sistema de Gestión de Trabajos Recepcionales
+  version: 1.0.0
+  description: Documentación interactiva de la API RESTful para el Sistema de
+    Gestión de Información de Trabajos Recepcionales de la Facultad de
+    Estadística e Informática (FEI) de la Universidad Veracruzana.
+  contact:
+    name: Facultad de Estadística e Informática - UV
+    url: https://www.uv.mx/fei/
+servers:
+  - url: http://localhost:3000
+    description: Servidor de desarrollo local
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Token JWT obtenido en POST /api/auth/login
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: sgtr_token
+      description: Cookie HttpOnly emitida por POST /api/auth/login
+  schemas:
+    TrabajoRecepcional:
+      type: object
+      properties:
+        Id_TrabajoR:
+          type: integer
+          example: 1
+        Titulo:
+          type: string
+          example: Desarrollo de API para SGTR-FEI
+        Tomo:
+          type: integer
+          nullable: true
+          example: 2
+          description: Número de tomo/libro por carrera (entero >= 1)
+        Folio:
+          type: integer
+          nullable: true
+          example: 98
+          description: Número de folio del 1 al 100 dentro del tomo
+        Modalidad:
+          type: string
+          example: Tesis
+        Fecha_defensa:
+          type: string
+          format: date-time
+          example: 2026-06-25T10:00:00.000Z
+          description: Fecha y hora de inicio de la defensa
+        Fecha_fin_defensa:
+          type: string
+          format: date-time
+          example: 2026-06-25T12:00:00.000Z
+          description: Fecha y hora de finalización de la defensa
+        Resultado:
+          type: string
+          example: Aprobado por Unanimidad
+        Id_Carrera:
+          type: integer
+          example: 1
+        Id_Lugar:
+          type: integer
+          example: 1
+        Id_Estado:
+          type: integer
+          example: 1
+          description: "Estado único actual del trabajo (1: Borrador, 2: En recepción, 3:
+            Pendiente de validación, 4: Validado, 5: Finalizado)"
+        Fecha_Cambio_Estado:
+          type: string
+          format: date-time
+          example: 2026-06-20T14:30:00.000Z
+          description: Fecha y hora exacta en que se realizó el último cambio de estado
+        Numero_Personal_Estado:
+          type: string
+          example: "0003"
+          description: ID (Numero_Personal) del responsable que realizó el último cambio
+            de estado
+        mensajeRechazo:
+          $ref: "#/components/schemas/Notificacion"
+          nullable: true
+          description: Mensaje de rechazo más actual. Solo visible si el trabajo se
+            encuentra devuelto en estado Borrador.
+    CrearTrabajoDTO:
+      type: object
+      required:
+        - Titulo
+        - Modalidad
+        - Id_Carrera
+      properties:
+        Titulo:
+          type: string
+          example: Sistema de Gestión de Información de Trabajos Recepcionales
+        Modalidad:
+          type: string
+          example: Monografía
+        Id_Carrera:
+          type: integer
+          example: 1
+        Id_Lugar:
+          type: integer
+          example: 2
+        Fecha_defensa:
+          type: string
+          format: date-time
+          example: 2026-07-15T09:30:00.000Z
+        Fecha_fin_defensa:
+          type: string
+          format: date-time
+          example: 2026-07-15T11:30:00.000Z
+    ActualizarTrabajoDTO:
+      type: object
+      properties:
+        Titulo:
+          type: string
+          example: Título actualizado del trabajo
+        Modalidad:
+          type: string
+          example: Tesina
+        Fecha_defensa:
+          type: string
+          format: date-time
+          example: 2026-08-10T11:00:00.000Z
+        Fecha_fin_defensa:
+          type: string
+          format: date-time
+          example: 2026-08-10T13:00:00.000Z
+        Id_Lugar:
+          type: integer
+          example: 1
+        Id_Carrera:
+          type: integer
+          example: 1
+        Tomo:
+          type: integer
+          nullable: true
+          example: 2
+          description: Entero >= 1. Solo editable si el trabajo está en estado Finalizado
+        Folio:
+          type: integer
+          nullable: true
+          example: 98
+          description: Número de folio del 1 al 100 (o 0 para dejar pendiente). Solo
+            editable si el trabajo está en estado Finalizado
+        Resultado:
+          type: string
+          example: Aprobado por Mayoría
+          description: Solo editable si el trabajo está en estado Finalizado
+    ProgramarDefensaDTO:
+      type: object
+      properties:
+        Fecha:
+          type: string
+          format: date
+          example: 2026-07-15
+        Hora_inicio:
+          type: string
+          example: 10:00
+        Hora_fin:
+          type: string
+          example: 12:00
+        Fecha_defensa:
+          type: string
+          format: date-time
+          example: 2026-07-15T10:00:00.000Z
+        Fecha_fin_defensa:
+          type: string
+          format: date-time
+          example: 2026-07-15T12:00:00.000Z
+        Id_Lugar:
+          type: integer
+          example: 1
+          description: ID del salón o espacio físico
+    FinalizarTrabajoDTO:
+      type: object
+      required:
+        - Tomo
+        - Folio
+        - Resultado
+      properties:
+        Tomo:
+          type: integer
+          example: 2
+          description: Número de libro/tomo correspondiente a la carrera (>= 1)
+        Folio:
+          type: integer
+          example: 98
+          description: Número de folio del 1 al 100 dentro del tomo
+        Resultado:
+          type: string
+          example: Aprobado por Unanimidad
+    RechazarTrabajoDTO:
+      type: object
+      required:
+        - motivo
+      properties:
+        motivo:
+          type: string
+          example: El título no coincide con el protocolo autorizado
+        Mensaje:
+          type: string
+          example: Texto alternativo para el motivo de rechazo
+        Numero_Personal:
+          type: string
+          example: S001
+    AsignarAcademicoDTO:
+      type: object
+      required:
+        - Id_TrabajoR
+        - Numero_Personal
+        - Id_rol
+      properties:
+        Id_TrabajoR:
+          type: integer
+          example: 1
+        Numero_Personal:
+          type: integer
+          example: 12345
+        Id_rol:
+          type: integer
+          example: 1
+          description: "1: Director, 2: Codirector, 3: Sinodal, etc."
+    AsignarEstudianteDTO:
+      type: object
+      required:
+        - Id_TrabajoR
+        - Matricula
+      properties:
+        Id_TrabajoR:
+          type: integer
+          example: 1
+        Matricula:
+          type: string
+          example: s20014589
+    SecretariaGrupo:
+      type: object
+      properties:
+        Numero_Personal:
+          type: string
+          example: S001
+        Id_Secretaria:
+          type: integer
+          example: 1
+        Nombre:
+          type: string
+          example: Carmen
+        ApellidoP:
+          type: string
+          example: López
+        ApellidoM:
+          type: string
+          example: Hernández
+        CorreoInstitucional:
+          type: string
+          example: carlopez@uv.mx
+        Rol:
+          type: string
+          example: Secretaria de Grupo
+    CrearSecretariaDTO:
+      type: object
+      required:
+        - Numero_Personal
+        - Nombre
+        - ApellidoP
+        - ApellidoM
+        - CorreoInstitucional
+      properties:
+        Numero_Personal:
+          type: string
+          example: S001
+        Nombre:
+          type: string
+          example: Carmen
+        ApellidoP:
+          type: string
+          example: López
+        ApellidoM:
+          type: string
+          example: Hernández
+        CorreoInstitucional:
+          type: string
+          example: carlopez@uv.mx
+        Contrasenia:
+          type: string
+          example: secre2026
+        Rol:
+          type: string
+          example: Secretaria de Grupo
+    BitacoraAccion:
+      type: object
+      properties:
+        IdAccion:
+          type: integer
+          example: 1
+        Nombreaccion:
+          type: string
+          example: Aceptó el documento
+        Fecha:
+          type: string
+          format: date-time
+          example: 2026-09-21T10:00:00.000Z
+        Numero_Personal:
+          type: string
+          example: S001
+        Id_TrabajoR:
+          type: integer
+          example: 1
+        Detalles:
+          type: string
+          example: Aceptó el documento Comprobante de no adeudo...
+    RegistrarEntregaDTO:
+      type: object
+      required:
+        - Id_TrabajoR
+        - Matricula
+        - Id_Documento
+      properties:
+        Id_TrabajoR:
+          type: integer
+          example: 1
+        Matricula:
+          type: string
+          example: s20014589
+        Id_Documento:
+          type: integer
+          example: 1
+        Entregado:
+          type: boolean
+          example: true
+        Numero_Personal:
+          type: string
+          example: S001
+    ParticipanteExterno:
+      type: object
+      properties:
+        Id_ParticipanteExt:
+          type: integer
+          example: 1
+        Nombre:
+          type: string
+          example: Roberto
+        ApellidoP:
+          type: string
+          example: Martínez
+        ApellidoM:
+          type: string
+          example: Soto
+        CorreoElectronico:
+          type: string
+          example: roberto.martinez@empresa.com
+        Institucion:
+          type: string
+          example: Instituto Nacional de Investigaciones Eléctricas
+    CrearParticipanteExternoDTO:
+      type: object
+      required:
+        - Nombre
+        - ApellidoP
+      properties:
+        Nombre:
+          type: string
+          example: Roberto
+        ApellidoP:
+          type: string
+          example: Martínez
+        ApellidoM:
+          type: string
+          example: Soto
+        CorreoElectronico:
+          type: string
+          example: roberto.martinez@empresa.com
+        Institucion:
+          type: string
+          example: Instituto Nacional de Investigaciones Eléctricas
+    AsignarParticipanteExternoDTO:
+      type: object
+      required:
+        - Id_TrabajoR
+        - Id_ParticipanteExt
+        - Id_rol
+      properties:
+        Id_TrabajoR:
+          type: integer
+          example: 1
+        Id_ParticipanteExt:
+          type: integer
+          example: 1
+        Id_rol:
+          type: integer
+          example: 2
+          description: ID del rol institucional
+    EstadoTrabajoRecepcional:
+      type: object
+      properties:
+        Id_EstadoTrabajo:
+          type: integer
+          example: 1
+        Fecha:
+          type: string
+          format: date-time
+          example: 2026-06-25T10:00:00.000Z
+          description: Fecha y hora exacta en que se realizó el cambio de estado
+        Id_Estado:
+          type: integer
+          example: 2
+        Id_TrabajoR:
+          type: integer
+          example: 1
+        Numero_Personal:
+          type: string
+          example: "0007"
+          description: ID (Numero_Personal) del responsable que realizó el cambio de estado
+    Notificacion:
+      type: object
+      properties:
+        IdMensaje:
+          type: integer
+          example: 1
+        Mensaje:
+          type: string
+          example: El título no coincide con el protocolo autorizado. Corregir y reenviar.
+        Fecha:
+          type: string
+          format: date-time
+          example: 2026-10-09T08:00:00.000Z
+        Id_TrabajoER:
+          type: integer
+          example: 1
+    TituloEstudio:
+      type: object
+      properties:
+        Id_Titulo:
+          type: integer
+          example: 3
+        NombreTitulo:
+          type: string
+          enum:
+            - Licenciado
+            - Maestro
+            - Doctor
+          example: Doctor
+        Abreviatura:
+          type: string
+          example: Dr.
+    DirectorEnTurno:
+      type: object
+      properties:
+        Id_DirectorTurno:
+          type: integer
+          example: 1
+        NombreCompleto:
+          type: string
+          example: Zoylo Morales Romero
+        Periodo_Inicio:
+          type: string
+          format: date
+          example: 2025-01-01
+        Periodo_Fin:
+          type: string
+          format: date
+          example: 2029-01-01
+        Id_Titulo:
+          type: integer
+          example: 3
+        TituloEstudio:
+          $ref: "#/components/schemas/TituloEstudio"
+    CrearDirectorEnTurnoDTO:
+      type: object
+      required:
+        - NombreCompleto
+        - Periodo_Inicio
+        - Periodo_Fin
+        - Id_Titulo
+      properties:
+        NombreCompleto:
+          type: string
+          example: Zoylo Morales Romero
+        Periodo_Inicio:
+          type: string
+          format: date
+          example: 2025-01-01
+        Periodo_Fin:
+          type: string
+          format: date
+          example: 2029-01-01
+        Id_Titulo:
+          type: integer
+          example: 3
+          description: "1: Licenciado, 2: Maestro, 3: Doctor"
+        Numero_Personal:
+          type: string
+          example: S001
+          description: Número de personal de quien realiza el registro para auditoría en
+            bitácora
+    CursoER:
+      type: object
+      properties:
+        Id_Curso:
+          type: integer
+          example: 1
+        NRC:
+          type: string
+          example: "40211"
+        Nombre:
+          type: string
+          example: Experiencia Recepcional
+        Seccion:
+          type: integer
+          minimum: 1
+          maximum: 3
+          example: 1
+          description: Sección o grupo del curso (1, 2 o 3)
+        Id_Periodo:
+          type: integer
+          example: 1
+          description: ID del periodo escolar en la tabla Periodos_Escolares
+        Id_Carrera:
+          type: integer
+          example: 1
+    ErrorRespuesta:
+      type: object
+      properties:
+        error:
+          type: string
+          example: Mensaje descriptivo del error
+        detalle:
+          type: string
+          example: Información adicional del error
+paths:
+  /api/trabajos:
+    post:
+      summary: Crear un nuevo trabajo recepcional en estado Borrador (CU-01)
+      tags:
+        - Trabajos Recepcionales
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CrearTrabajoDTO"
+      responses:
+        "201":
+          description: Trabajo recepcional creado exitosamente como borrador
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrabajoRecepcional"
+        "500":
+          description: Error interno del servidor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorRespuesta"
+    get:
+      summary: Listar trabajos recepcionales con filtros opcionales
+      tags:
+        - Trabajos Recepcionales
+      parameters:
+        - in: query
+          name: Id_Carrera
+          schema:
+            type: integer
+          description: Filtrar por identificador de la carrera
+        - in: query
+          name: Id_Estado
+          schema:
+            type: integer
+          description: Filtrar por identificador del estado (1:Borrador, 2:En recepción,
+            3:Pendiente de validación, 4:Validado, 5:Finalizado)
+        - in: query
+          name: Modalidad
+          schema:
+            type: string
+          description: Filtrar por modalidad (Tesis, Tesina, Monografía, etc.)
+        - in: query
+          name: Id_Curso
+          schema:
+            type: integer
+          description: Opcional. Filtrar trabajos asociados a estudiantes inscritos en un
+            curso ER específico
+        - in: query
+          name: Id_Periodo
+          schema:
+            type: integer
+          description: Opcional. Filtrar trabajos asociados a cursos de un periodo escolar
+        - in: query
+          name: Numero_Personal_Profesor
+          schema:
+            type: string
+          description: Opcional. Filtrar trabajos vinculados a un profesor o sus grupos
+        - in: query
+          name: page
+          schema:
+            type: integer
+          description: Opcional. Número de página (>= 1) para respuesta paginada
+        - in: query
+          name: limit
+          schema:
+            type: integer
+          description: Opcional. Límite de registros por página (máx 500)
+      responses:
+        "200":
+          description: Lista de trabajos recepcionales obtenida correctamente
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TrabajoRecepcional"
+        "500":
+          description: Error al consultar los registros
+  /api/trabajos/estados:
+    get:
+      summary: Obtener el catálogo oficial de estados de un trabajo recepcional
+        (EstadoLista)
+      description: "1: Borrador, 2: En recepción, 3: Pendiente de validación, 4:
+        Validado, 5: Finalizado"
+      tags:
+        - Trabajos Recepcionales
+      responses:
+        "200":
+          description: Catálogo de estados obtenido correctamente
+  /api/trabajos/ultimo-folio:
+    get:
+      summary: Obtener el último folio guardado (en orden del 1 al 100) y el siguiente
+        sugerido
+      description: Consulta el último registro con Tomo y Folio asignados (ordenado
+        por Tomo DESC, Folio DESC) para tomarlo como indicación al asignar un
+        nuevo folio.
+      tags:
+        - Trabajos Recepcionales
+      parameters:
+        - in: query
+          name: Id_Carrera
+          required: false
+          schema:
+            type: integer
+          description: Opcional. Filtra por identificador de la carrera.
+        - in: query
+          name: Tomo
+          required: false
+          schema:
+            type: integer
+          description: Opcional. Filtra el último folio guardado dentro de un Tomo
+            específico.
+      responses:
+        "200":
+          description: Último folio guardado y siguiente Tomo/Folio sugerido
+        "400":
+          description: Parámetros inválidos
+  /api/trabajos/verificar-folio:
+    get:
+      summary: Verificar si un Tomo y Folio ya se encuentra registrado
+      description: Revisa si la combinación de Tomo y Folio (1 al 100) ya está ocupada
+        por otro trabajo recepcional.
+      tags:
+        - Trabajos Recepcionales
+      parameters:
+        - in: query
+          name: Tomo
+          required: true
+          schema:
+            type: integer
+          description: Número de Tomo (>= 1)
+        - in: query
+          name: Folio
+          required: true
+          schema:
+            type: integer
+          description: Número de Folio (1 al 100)
+        - in: query
+          name: Id_Carrera
+          required: false
+          schema:
+            type: integer
+          description: Opcional. Identificador de la carrera.
+        - in: query
+          name: Id_TrabajoR
+          required: false
+          schema:
+            type: integer
+          description: Opcional. ID del trabajo recepcional a excluir en ediciones.
+      responses:
+        "200":
+          description: Resultado de la verificación (disponible, yaRegistrado,
+            trabajoExistente)
+        "400":
+          description: Parámetros faltantes o fuera de rango
+  /api/trabajos/siguiente-folio:
+    get:
+      summary: Sugerir el siguiente Tomo y Folio disponible para una carrera
+      description: Calcula de forma automática el siguiente folio (1 al 100) en el
+        tomo activo o sugiere el siguiente tomo si ya se completaron los 100
+        folios.
+      tags:
+        - Trabajos Recepcionales
+      parameters:
+        - in: query
+          name: Id_Carrera
+          required: true
+          schema:
+            type: integer
+          description: Identificador de la carrera
+        - in: query
+          name: Tomo
+          schema:
+            type: integer
+          description: Opcional. Tomo específico a consultar para buscar el primer folio
+            libre.
+      responses:
+        "200":
+          description: Sugerencia de tomo y folio disponible
+        "400":
+          description: Parámetros inválidos
+  /api/trabajos/tomo-estado:
+    get:
+      summary: Consultar el estado y ocupación de folios de un tomo específico de una
+        carrera
+      tags:
+        - Trabajos Recepcionales
+      parameters:
+        - in: query
+          name: Id_Carrera
+          required: true
+          schema:
+            type: integer
+        - in: query
+          name: Tomo
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Detalle de ocupación del tomo (folios ocupados, disponibles, total)
+  /api/trabajos/tomos:
+    get:
+      summary: Listar todos los tomos registrados de una carrera con sus totales
+      tags:
+        - Trabajos Recepcionales
+      parameters:
+        - in: query
+          name: Id_Carrera
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Lista de tomos de la carrera
+  /api/trabajos/agenda/disponibilidad:
+    get:
+      summary: Consultar disponibilidad de lugares y si la carrera está libre para un
+        horario
+      description: Valida la Regla 1 (espacios no ocupados) y la Regla 2 (no más de
+        una defensa simultánea de la misma carrera).
+      tags:
+        - Trabajos Recepcionales
+      parameters:
+        - in: query
+          name: Fecha
+          required: false
+          schema:
+            type: string
+            format: date
+          example: 2026-07-15
+        - in: query
+          name: Hora_inicio
+          required: false
+          schema:
+            type: string
+          example: 10:00
+        - in: query
+          name: Hora_fin
+          required: false
+          schema:
+            type: string
+          example: 12:00
+        - in: query
+          name: Fecha_defensa
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - in: query
+          name: Fecha_fin_defensa
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - in: query
+          name: Id_Carrera
+          required: false
+          schema:
+            type: integer
+          description: Identificador de la carrera a consultar
+        - in: query
+          name: Id_TrabajoR
+          required: false
+          schema:
+            type: integer
+          description: ID del trabajo recepcional (para excluirlo al reprogramar)
+      responses:
+        "200":
+          description: Diagnóstico de disponibilidad (carrera libre, lista de lugares
+            disponibles y ocupados)
+        "400":
+          description: Horario o parámetros inválidos
+  /api/trabajos/agenda/defensas:
+    get:
+      summary: Consultar la agenda o calendario de defensas programadas
+      tags:
+        - Trabajos Recepcionales
+      parameters:
+        - in: query
+          name: fecha
+          schema:
+            type: string
+            format: date
+          description: Consultar un día específico (YYYY-MM-DD)
+        - in: query
+          name: fechaInicio
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: fechaFin
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: Id_Carrera
+          schema:
+            type: integer
+        - in: query
+          name: Id_Lugar
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Lista de defensas programadas ordenadas cronológicamente
+  /api/trabajos/reportes/estadisticas:
+    get:
+      summary: Obtener estadísticas agregadas de trabajos recepcionales (RNF-06)
+      tags:
+        - Trabajos Recepcionales
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: Id_Carrera
+          schema:
+            type: integer
+        - in: query
+          name: Id_Estado
+          schema:
+            type: integer
+        - in: query
+          name: Id_Curso
+          schema:
+            type: integer
+        - in: query
+          name: Id_Periodo
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Conteos agregados por estado, carrera, modalidad y resultado
+  "/api/trabajos/{id}":
+    get:
+      summary: Obtener el detalle completo de un trabajo recepcional por su ID
+      description: Incluye carrera, lugar, estado, estudiantes vinculados y académicos
+        con sus roles de participación.
+      tags:
+        - Trabajos Recepcionales
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+          description: ID del trabajo recepcional
+      responses:
+        "200":
+          description: Registro encontrado con detalle completo
+        "404":
+          description: Trabajo recepcional no encontrado
+    put:
+      summary: Editar información de un trabajo recepcional (CU-05)
+      description: En estados En recepción, Pendiente de validación o Validado los
+        campos Folio y Resultado están bloqueados. En estado Finalizado todos
+        los campos son editables.
+      tags:
+        - Trabajos Recepcionales
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+          description: ID del trabajo recepcional
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ActualizarTrabajoDTO"
+      responses:
+        "200":
+          description: Trabajo recepcional actualizado con éxito
+        "400":
+          description: Error de validación o campo bloqueado según el estado
+    delete:
+      summary: Eliminar registro de trabajo recepcional
+      tags:
+        - Trabajos Recepcionales
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+          description: ID del trabajo recepcional
+      responses:
+        "200":
+          description: Registro eliminado correctamente
+        "400":
+          description: Error al eliminar el registro
+  "/api/trabajos/{id}/enviar":
+    post:
+      summary: Enviar trabajo recepcional a recepción de documentos (Paso 2)
+      description: Cambia el estado del trabajo de 'Borrador' (1) a 'En recepción' (2)
+        cuando el profesor lo manda.
+      tags:
+        - Trabajos Recepcionales
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+          description: ID del trabajo recepcional
+      responses:
+        "200":
+          description: Trabajo recepcional cambiado a 'En recepción' con éxito
+        "400":
+          description: El trabajo no se encuentra en estado Borrador
+  "/api/trabajos/{id}/validar":
+    post:
+      summary: Aceptar/validar trabajo recepcional por Secretaría de Facultad (Paso 4)
+      description: Cambia el estado del trabajo de 'Pendiente de validación' (3) a
+        'Validado' (4) cuando la secretaria de la facultad lo acepta.
+      tags:
+        - Trabajos Recepcionales
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+          description: ID del trabajo recepcional
+      responses:
+        "200":
+          description: Trabajo recepcional validado con éxito
+        "400":
+          description: El trabajo no se encuentra en estado Pendiente de validación
+  "/api/trabajos/{id}/rechazar":
+    post:
+      summary: Rechazar trabajo recepcional y devolver a borrador (CU-04)
+      description: Regresa el estado del trabajo (desde 'En recepción' o 'Pendiente de
+        validación') a 'Borrador' (1) para correcciones del profesor
+        responsable.
+      tags:
+        - Trabajos Recepcionales
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+          description: ID del trabajo recepcional
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RechazarTrabajoDTO"
+      responses:
+        "200":
+          description: Trabajo recepcional devuelto a borrador
+        "400":
+          description: El trabajo no se encuentra en estado En recepción o Pendiente de
+            validación
+  "/api/trabajos/{id}/mensaje":
+    get:
+      summary: Obtener el mensaje de rechazo más actual para un trabajo recepcional
+      description: "Retorna el mensaje de rechazo más reciente. Regla institucional:
+        el mensaje solo es visible si el trabajo fue devuelto al profesor y
+        actualmente tiene estado Borrador."
+      tags:
+        - Trabajos Recepcionales
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+          description: ID del trabajo recepcional
+      responses:
+        "200":
+          description: Notificación de rechazo más reciente encontrada (o null si no
+            aplica o no está en Borrador)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  Id_TrabajoR:
+                    type: integer
+                    example: 1
+                  tieneMensajeActivo:
+                    type: boolean
+                    example: true
+                  mensajeRechazo:
+                    $ref: "#/components/schemas/Notificacion"
+        "404":
+          description: Trabajo recepcional no encontrado
+  "/api/trabajos/{id}/finalizar":
+    post:
+      summary: Finalizar trabajo recepcional con asignación de Folio y Resultado
+        formal (Paso 5)
+      description: Registra el Folio oficial y el Resultado de la defensa para un
+        trabajo en estado 'Validado' (4), cambiando su estado a 'Finalizado'
+        (5).
+      tags:
+        - Trabajos Recepcionales
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+          description: ID del trabajo recepcional
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FinalizarTrabajoDTO"
+      responses:
+        "200":
+          description: Trabajo recepcional finalizado con éxito
+        "400":
+          description: El trabajo no está en estado Validado o Folio/Resultado inválidos
+  "/api/trabajos/{id}/estado":
+    patch:
+      summary: Cambio manual de estado (mantenimiento administrativo)
+      tags:
+        - Trabajos Recepcionales
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+          description: ID del trabajo recepcional
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - nuevoEstado
+              properties:
+                nuevoEstado:
+                  type: string
+                  example: Validado
+      responses:
+        "200":
+          description: Estado actualizado con éxito
+        "400":
+          description: Estado no válido
+  "/api/trabajos/{id}/generar-acta":
+    post:
+      summary: Pasar a 'Pendiente de validación' tras verificar el checklist completo
+        de documentos (Paso 3)
+      description: Verifica que la secretaria de grupo tenga todos los documentos
+        (100% del checklist) y cambia el estado del trabajo de 'En recepción'
+        (2) a 'Pendiente de validación' (3).
+      tags:
+        - Trabajos Recepcionales
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+          description: ID del trabajo recepcional
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                Numero_Personal:
+                  type: string
+                  example: S001
+      responses:
+        "200":
+          description: Estado cambiado a Pendiente de validación
+        "400":
+          description: El trabajo no está en estado En recepción o faltan documentos en el
+            checklist
+  "/api/trabajos/{id}/folio":
+    patch:
+      summary: Asignar o remover el Tomo y Folio de un trabajo recepcional
+      description: Permite registrar Tomo y Folio como columnas numéricas separadas
+        (Folio del 1 al 100), o remover el folio enviando Folio=0 para dejarlo
+        pendiente.
+      tags:
+        - Trabajos Recepcionales
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+          description: ID del trabajo recepcional
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                Tomo:
+                  type: integer
+                  example: 1
+                Folio:
+                  type: integer
+                  example: 3
+                  description: Número de folio del 1 al 100 (o 0 para dejar pendiente)
+      responses:
+        "200":
+          description: Folio asignado o removido con éxito
+        "400":
+          description: Error de validación o folio ocupado
+  "/api/trabajos/{id}/pendiente-validacion":
+    post:
+      summary: Pasar el trabajo a 'Pendiente de validación' cuando la secretaria de
+        grupo tiene todos los documentos (Paso 3)
+      description: Alias semántico de /generar-acta. Verifica el 100% de documentos
+        entregados y actualiza el estado de 'En recepción' (2) a 'Pendiente de
+        validación' (3).
+      tags:
+        - Trabajos Recepcionales
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+          description: ID del trabajo recepcional
+      responses:
+        "200":
+          description: Trabajo actualizado a Pendiente de validación
+        "400":
+          description: Faltan documentos por entregar o estado incompatible
+  "/api/trabajos/{id}/documentos":
+    get:
+      summary: Obtener el checklist de documentos requeridos y entregados para este
+        trabajo
+      tags:
+        - Documentos
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+          description: ID del trabajo recepcional
+      responses:
+        "200":
+          description: Checklist de documentos por estudiante
+    post:
+      summary: Registrar entrega de un documento para este trabajo recepcional
+      tags:
+        - Documentos
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - Matricula
+                - Id_Documento
+              properties:
+                Matricula:
+                  type: string
+                Id_Documento:
+                  type: integer
+                Entregado:
+                  type: boolean
+                Numero_Personal:
+                  type: string
+      responses:
+        "200":
+          description: Entrega registrada exitosamente
+    delete:
+      summary: Revocar la entrega de un documento para este trabajo recepcional
+      tags:
+        - Documentos
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - Matricula
+                - Id_Documento
+              properties:
+                Matricula:
+                  type: string
+                Id_Documento:
+                  type: integer
+                Numero_Personal:
+                  type: string
+      responses:
+        "200":
+          description: Entrega revocada exitosamente
+  "/api/trabajos/{id}/documentos/lote":
+    post:
+      summary: Registrar entregas de documentos en lote para este trabajo recepcional
+      tags:
+        - Documentos
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - entregas
+              properties:
+                Numero_Personal:
+                  type: string
+                entregas:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                      - Matricula
+                      - Id_Documento
+                    properties:
+                      Matricula:
+                        type: string
+                      Id_Documento:
+                        type: integer
+                      Entregado:
+                        type: boolean
+      responses:
+        "200":
+          description: Entregas procesadas exitosamente
+  "/api/trabajos/{id}/historial-estados":
+    get:
+      summary: Obtener el historial cronológico de cambios de estado del trabajo
+        recepcional
+      tags:
+        - Trabajos Recepcionales
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+          description: ID del trabajo recepcional
+      responses:
+        "200":
+          description: Historial de transiciones de estado con fechas
+        "404":
+          description: Trabajo no encontrado
+  "/api/trabajos/{id}/programar-defensa":
+    post:
+      summary: Programar o reprogramar el horario y lugar de la defensa recepcional
+      description: "Aplica las reglas institucionales de validación de conflictos
+        (Regla 1: espacio físico ocupado, Regla 2: no defensas simultáneas de la
+        misma carrera)."
+      tags:
+        - Trabajos Recepcionales
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+          description: ID del trabajo recepcional
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                Fecha:
+                  type: string
+                  format: date
+                  example: 2026-07-15
+                Hora_inicio:
+                  type: string
+                  example: 10:00
+                Hora_fin:
+                  type: string
+                  example: 12:00
+                Fecha_defensa:
+                  type: string
+                  format: date-time
+                  example: 2026-07-15T10:00:00.000Z
+                Fecha_fin_defensa:
+                  type: string
+                  format: date-time
+                  example: 2026-07-15T12:00:00.000Z
+                Id_Lugar:
+                  type: integer
+                  example: 1
+                  description: ID del salón o aula del catálogo Lugar
+      responses:
+        "200":
+          description: Horario y lugar programados exitosamente
+        "400":
+          description: Conflicto de horario o espacio físico detectado
+  /api/secretarias:
+    post:
+      summary: Registrar una nueva secretaria de grupo
+      tags:
+        - Secretarias
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - Numero_Personal
+                - Nombre
+                - ApellidoP
+                - ApellidoM
+                - CorreoInstitucional
+              properties:
+                Numero_Personal:
+                  type: string
+                  example: S001
+                Nombre:
+                  type: string
+                  example: Carmen
+                ApellidoP:
+                  type: string
+                  example: López
+                ApellidoM:
+                  type: string
+                  example: Hernández
+                CorreoInstitucional:
+                  type: string
+                  example: carlopez@uv.mx
+                Contrasenia:
+                  type: string
+                  example: secre2026
+                Rol:
+                  type: string
+                  example: Secretaria de Grupo
+      responses:
+        "201":
+          description: Secretaria registrada exitosamente
+        "400":
+          description: Datos inválidos o número de personal/correo duplicado
+    get:
+      summary: Listar todas las secretarias registradas
+      tags:
+        - Secretarias
+      parameters:
+        - in: query
+          name: Rol
+          schema:
+            type: string
+          description: Filtrar por rol
+      responses:
+        "200":
+          description: Lista de secretarias obtenida exitosamente
+  "/api/secretarias/{id}":
+    get:
+      summary: Obtener el detalle de una secretaria por su número de personal o ID
+      tags:
+        - Secretarias
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+          description: Número de personal o Id_Secretaria
+      responses:
+        "200":
+          description: Registro de la secretaria encontrado
+        "404":
+          description: Secretaria no encontrada
+    put:
+      summary: Actualizar información de una secretaria
+      tags:
+        - Secretarias
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+          description: Número de personal o Id_Secretaria
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                Nombre:
+                  type: string
+                  example: Carmen María
+                ApellidoP:
+                  type: string
+                  example: López
+                ApellidoM:
+                  type: string
+                  example: Hernández
+                CorreoInstitucional:
+                  type: string
+                  example: carlopez@uv.mx
+                Contrasenia:
+                  type: string
+                  example: nuevaClave2026
+                Rol:
+                  type: string
+                  enum:
+                    - Secretaria de Grupo
+                    - Secretaria Académica
+                  example: Secretaria de Grupo
+      responses:
+        "200":
+          description: Secretaria actualizada con éxito
+        "400":
+          description: Error en los datos proporcionados
+    delete:
+      summary: Eliminar una secretaria de grupo
+      tags:
+        - Secretarias
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+          description: Número de personal o Id_Secretaria
+      responses:
+        "200":
+          description: Secretaria eliminada exitosamente
+        "400":
+          description: Error al eliminar
+  "/api/participantes/trabajo/{idTrabajo}":
+    get:
+      summary: Obtener el resumen completo de participantes (académicos y estudiantes)
+        de un trabajo recepcional
+      tags:
+        - Participantes
+      parameters:
+        - in: path
+          name: idTrabajo
+          required: true
+          schema:
+            type: integer
+          description: ID del trabajo recepcional
+      responses:
+        "200":
+          description: Listado con arreglos de académicos y estudiantes asignados
+        "500":
+          description: Error en la consulta
+  /api/participantes/academico:
+    post:
+      summary: Asignar un académico con rol (director, codirector, sinodal) a un
+        trabajo recepcional
+      tags:
+        - Participantes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AsignarAcademicoDTO"
+      responses:
+        "201":
+          description: Académico asignado exitosamente
+        "400":
+          description: Parámetros inválidos o asignación duplicada
+  "/api/participantes/academico/trabajo/{idTrabajo}":
+    get:
+      summary: Listar únicamente los académicos participantes de un trabajo recepcional
+      tags:
+        - Participantes
+      parameters:
+        - in: path
+          name: idTrabajo
+          required: true
+          schema:
+            type: integer
+          description: ID del trabajo recepcional
+      responses:
+        "200":
+          description: Lista de académicos participantes
+  "/api/participantes/academico/{id}":
+    delete:
+      summary: Remover la asignación de un académico de un trabajo recepcional
+      tags:
+        - Participantes
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+          description: ID de la participación (Id_Participacion)
+      responses:
+        "200":
+          description: Académico removido exitosamente
+        "400":
+          description: Asignación no encontrada
+  /api/participantes/estudiante:
+    post:
+      summary: Asignar un estudiante a un trabajo recepcional
+      tags:
+        - Participantes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AsignarEstudianteDTO"
+      responses:
+        "201":
+          description: Estudiante asignado exitosamente
+        "400":
+          description: Parámetros inválidos o estudiante ya asignado al trabajo
+  "/api/participantes/estudiante/trabajo/{idTrabajo}":
+    get:
+      summary: Listar los estudiantes asignados a un trabajo recepcional
+      tags:
+        - Participantes
+      parameters:
+        - in: path
+          name: idTrabajo
+          required: true
+          schema:
+            type: integer
+          description: ID del trabajo recepcional
+      responses:
+        "200":
+          description: Lista de estudiantes asignados
+  "/api/participantes/estudiante/{id}":
+    delete:
+      summary: Remover la asignación de un estudiante de un trabajo recepcional
+      tags:
+        - Participantes
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+          description: ID de la asignación del estudiante (Id_EstudianteTrabajo)
+      responses:
+        "200":
+          description: Estudiante desvinculado exitosamente
+        "400":
+          description: Asignación no encontrada
+  /api/participantes/externo:
+    post:
+      summary: Asignar un participante externo a un trabajo recepcional
+      tags:
+        - Participantes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - Id_TrabajoR
+                - Id_ParticipanteExt
+                - Id_rol
+              properties:
+                Id_TrabajoR:
+                  type: integer
+                Id_ParticipanteExt:
+                  type: integer
+                Id_rol:
+                  type: integer
+      responses:
+        "201":
+          description: Participante externo asignado correctamente
+  "/api/participantes/externo/trabajo/{idTrabajo}":
+    get:
+      summary: Listar los participantes externos de un trabajo recepcional
+      tags:
+        - Participantes
+      parameters:
+        - in: path
+          name: idTrabajo
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Lista de participantes externos asignados
+  "/api/participantes/externo/{id}":
+    delete:
+      summary: Desvincular un participante externo de un trabajo recepcional
+      tags:
+        - Participantes
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Participante externo removido exitosamente
+  /api/participantes-externos:
+    post:
+      summary: Registrar un nuevo participante externo
+      tags:
+        - Participantes Externos
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - Nombre
+                - ApellidoP
+              properties:
+                Nombre:
+                  type: string
+                  example: Roberto
+                ApellidoP:
+                  type: string
+                  example: Martínez
+                ApellidoM:
+                  type: string
+                  example: Soto
+                CorreoElectronico:
+                  type: string
+                  example: roberto.martinez@empresa.com
+                Institucion:
+                  type: string
+                  example: Instituto Nacional de Investigaciones Eléctricas
+      responses:
+        "201":
+          description: Participante externo registrado exitosamente
+        "400":
+          description: Error en los datos proporcionados
+    get:
+      summary: Listar participantes externos con filtros opcionales
+      tags:
+        - Participantes Externos
+      parameters:
+        - in: query
+          name: Institucion
+          schema:
+            type: string
+          description: Filtrar por institución de procedencia
+        - in: query
+          name: busqueda
+          schema:
+            type: string
+          description: Búsqueda general por nombre, apellido, correo o institución
+      responses:
+        "200":
+          description: Lista de participantes externos
+  "/api/participantes-externos/{id}":
+    get:
+      summary: Obtener el detalle de un participante externo por ID
+      tags:
+        - Participantes Externos
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Detalle del participante externo y trabajos vinculados
+        "404":
+          description: No encontrado
+    put:
+      summary: Actualizar la información de un participante externo
+      tags:
+        - Participantes Externos
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Participante externo actualizado correctamente
+        "400":
+          description: Error al actualizar
+    delete:
+      summary: Eliminar un participante externo
+      tags:
+        - Participantes Externos
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Eliminado exitosamente
+        "400":
+          description: No se puede eliminar si tiene trabajos vinculados
+  /api/participantes-externos/asignar:
+    post:
+      summary: Asignar un participante externo a un trabajo recepcional con un rol
+      tags:
+        - Participantes Externos
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - Id_TrabajoR
+                - Id_ParticipanteExt
+                - Id_rol
+              properties:
+                Id_TrabajoR:
+                  type: integer
+                  example: 1
+                Id_ParticipanteExt:
+                  type: integer
+                  example: 1
+                Id_rol:
+                  type: integer
+                  example: 2
+                  description: ID del rol (Director, Codirector, Sinodal, etc.)
+      responses:
+        "201":
+          description: Participante externo asignado correctamente
+  "/api/participantes-externos/trabajo/{idTrabajo}":
+    get:
+      summary: Listar los participantes externos asignados a un trabajo recepcional
+      tags:
+        - Participantes Externos
+      parameters:
+        - in: path
+          name: idTrabajo
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Lista de participantes externos asignados
+  "/api/participantes-externos/asignacion/{id}":
+    delete:
+      summary: Desvincular a un participante externo de un trabajo recepcional
+      tags:
+        - Participantes Externos
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+          description: ID de la asignación (Id_ParticipanteExtTrabajo)
+      responses:
+        "200":
+          description: Participante externo desvinculado con éxito
+  "/api/participantes-externos/trabajo/{idTrabajo}/participante/{idParticipante}":
+    delete:
+      summary: Desvincular a un participante externo especificando el ID de trabajo y
+        el ID del participante
+      tags:
+        - Participantes Externos
+      parameters:
+        - in: path
+          name: idTrabajo
+          required: true
+          schema:
+            type: integer
+        - in: path
+          name: idParticipante
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Participante externo desvinculado con éxito
+        "400":
+          description: Asignación no encontrada
+  /api/estudiantes:
+    post:
+      summary: Registrar un nuevo estudiante
+      tags:
+        - Estudiantes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - Matricula
+                - NombreCompleto
+                - CorreoInstitucional
+                - Id_Carrera
+              properties:
+                Matricula:
+                  type: string
+                  example: s20014589
+                NombreCompleto:
+                  type: string
+                  example: Carlos Morales Delgado
+                CorreoInstitucional:
+                  type: string
+                  example: zs20014589@estudiantes.uv.mx
+                CorreoAlterno:
+                  type: string
+                  example: carlos.md@gmail.com
+                Turno:
+                  type: string
+                  enum:
+                    - Matutino
+                    - Vespertino
+                  example: Matutino
+                Id_Carrera:
+                  type: integer
+                  example: 1
+      responses:
+        "201":
+          description: Estudiante registrado exitosamente
+        "400":
+          description: Matrícula duplicada o datos inválidos
+    get:
+      summary: Listar todos los estudiantes registrados (con filtro opcional por turno
+        y carrera)
+      tags:
+        - Estudiantes
+      parameters:
+        - in: query
+          name: Turno
+          schema:
+            type: string
+            enum:
+              - Matutino
+              - Vespertino
+          description: Filtrar por turno escolar (Matutino o Vespertino)
+        - in: query
+          name: Id_Carrera
+          schema:
+            type: integer
+          description: Filtrar por ID de la carrera
+      responses:
+        "200":
+          description: Lista de estudiantes obtenida exitosamente
+  "/api/estudiantes/{matricula}/turno":
+    patch:
+      summary: Actualizar el turno escolar (Matutino o Vespertino) de un estudiante
+      tags:
+        - Estudiantes
+      parameters:
+        - in: path
+          name: matricula
+          required: true
+          schema:
+            type: string
+          description: Matrícula del estudiante
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - Turno
+              properties:
+                Turno:
+                  type: string
+                  enum:
+                    - Matutino
+                    - Vespertino
+                  example: Vespertino
+      responses:
+        "200":
+          description: Turno actualizado exitosamente
+        "400":
+          description: Turno inválido o estudiante no encontrado
+  "/api/estudiantes/{matricula}":
+    put:
+      summary: Actualizar información de un estudiante
+      tags:
+        - Estudiantes
+      parameters:
+        - in: path
+          name: matricula
+          required: true
+          schema:
+            type: string
+          description: Matrícula del estudiante
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                NombreCompleto:
+                  type: string
+                  example: Carlos Morales Delgado
+                CorreoInstitucional:
+                  type: string
+                  example: zs20014589@estudiantes.uv.mx
+                CorreoAlterno:
+                  type: string
+                  nullable: true
+                  example: carlos.md@gmail.com
+                Turno:
+                  type: string
+                  enum:
+                    - Matutino
+                    - Vespertino
+                Id_Carrera:
+                  type: integer
+                  example: 1
+      responses:
+        "200":
+          description: Estudiante actualizado con éxito
+        "400":
+          description: Error de validación o matrícula inexistente
+    delete:
+      summary: Eliminar un estudiante y sus inscripciones/documentos relacionados
+      tags:
+        - Estudiantes
+      parameters:
+        - in: path
+          name: matricula
+          required: true
+          schema:
+            type: string
+          description: Matrícula del estudiante
+      responses:
+        "200":
+          description: Estudiante eliminado correctamente
+        "400":
+          description: Error al eliminar o matrícula inexistente
+  /api/documentos:
+    get:
+      summary: Obtener el catálogo oficial de documentos requeridos para titulación
+      tags:
+        - Documentos
+      responses:
+        "200":
+          description: Lista de los 8 documentos oficiales de titulación
+  "/api/documentos/trabajo/{id}":
+    get:
+      summary: Obtener el checklist de entrega de documentos de un trabajo recepcional
+      tags:
+        - Documentos
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+          description: ID del trabajo recepcional
+      responses:
+        "200":
+          description: Checklist completo con detalle de documentos por cada estudiante
+            del trabajo
+        "404":
+          description: Trabajo recepcional no encontrado
+  /api/documentos/entrega:
+    post:
+      summary: Registrar o actualizar la entrega de un documento
+      tags:
+        - Documentos
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - Id_TrabajoR
+                - Matricula
+                - Id_Documento
+              properties:
+                Id_TrabajoR:
+                  type: integer
+                  example: 1
+                Matricula:
+                  type: string
+                  example: s20014589
+                Id_Documento:
+                  type: integer
+                  example: 1
+                Entregado:
+                  type: boolean
+                  example: true
+                Numero_Personal:
+                  type: string
+                  example: S001
+      responses:
+        "200":
+          description: Entrega registrada y auditada en bitácora
+        "400":
+          description: Error en los datos proporcionados
+    delete:
+      summary: Revocar o eliminar el registro de entrega de un documento
+      tags:
+        - Documentos
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - Id_TrabajoR
+                - Matricula
+                - Id_Documento
+              properties:
+                Id_TrabajoR:
+                  type: integer
+                  example: 1
+                Matricula:
+                  type: string
+                  example: s20014589
+                Id_Documento:
+                  type: integer
+                  example: 1
+                Numero_Personal:
+                  type: string
+                  example: S001
+      responses:
+        "200":
+          description: Entrega revocada y auditada en bitácora
+        "400":
+          description: Error al revocar entrega
+  /api/documentos/lote:
+    post:
+      summary: Registrar entregas de documentos en lote
+      tags:
+        - Documentos
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - Id_TrabajoR
+                - entregas
+              properties:
+                Id_TrabajoR:
+                  type: integer
+                  example: 1
+                Numero_Personal:
+                  type: string
+                  example: S001
+                entregas:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                      - Matricula
+                      - Id_Documento
+                    properties:
+                      Matricula:
+                        type: string
+                        example: s20014589
+                      Id_Documento:
+                        type: integer
+                        example: 2
+                      Entregado:
+                        type: boolean
+                        example: true
+      responses:
+        "200":
+          description: Entregas procesadas exitosamente
+        "400":
+          description: Error al procesar lote
+  /api/directores-turno/titulos:
+    get:
+      summary: Obtener el catálogo de títulos de estudio (Licenciado, Maestro, Doctor)
+      tags:
+        - Director en Turno
+      responses:
+        "200":
+          description: Catálogo de títulos de estudio obtenido correctamente
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TituloEstudio"
+  /api/directores-turno/vigente:
+    get:
+      summary: Obtener el Director en Turno vigente a la fecha actual o en una fecha
+        específica
+      tags:
+        - Director en Turno
+      parameters:
+        - in: query
+          name: fecha
+          schema:
+            type: string
+            format: date
+          description: Fecha opcional para consultar qué director estaba en turno
+            (YYYY-MM-DD)
+      responses:
+        "200":
+          description: Director en turno vigente encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DirectorEnTurno"
+        "404":
+          description: No se encontró registro de director en turno
+  /api/directores-turno:
+    get:
+      summary: Listar todos los directores en turno registrados
+      tags:
+        - Director en Turno
+      responses:
+        "200":
+          description: Lista histórica de directores en turno
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DirectorEnTurno"
+    post:
+      summary: Registrar un nuevo Director en Turno
+      tags:
+        - Director en Turno
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CrearDirectorEnTurnoDTO"
+      responses:
+        "201":
+          description: Director en turno registrado con éxito
+        "400":
+          description: Datos inválidos o fechas inconsistentes
+  "/api/directores-turno/{id}":
+    get:
+      summary: Obtener el detalle de un Director en Turno por su ID
+      tags:
+        - Director en Turno
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Detalle del director en turno
+        "404":
+          description: Registro no encontrado
+    put:
+      summary: Actualizar la información de un Director en Turno
+      tags:
+        - Director en Turno
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CrearDirectorEnTurnoDTO"
+      responses:
+        "200":
+          description: Registro actualizado con éxito
+        "400":
+          description: Error de validación
+    delete:
+      summary: Eliminar un registro de Director en Turno
+      tags:
+        - Director en Turno
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Registro eliminado correctamente
+        "400":
+          description: Error al eliminar
+  /api/cursos/periodo-actual:
+    get:
+      summary: Obtener el periodo escolar actual
+      tags:
+        - Cursos ER
+      responses:
+        "200":
+          description: Periodo escolar vigente
+  /api/cursos/periodos:
+    get:
+      summary: Listar todos los periodos escolares registrados
+      tags:
+        - Cursos ER
+      responses:
+        "200":
+          description: Lista de periodos escolares
+  /api/cursos/mis-grupos:
+    get:
+      summary: Obtener los grupos de ER asignados a un profesor con sus alumnos
+        inscritos
+      tags:
+        - Cursos ER
+      parameters:
+        - in: header
+          name: x-numero-personal
+          schema:
+            type: string
+          description: Número de personal del profesor
+        - in: query
+          name: soloActual
+          schema:
+            type: boolean
+          description: Si es true, solo retorna los grupos del periodo escolar vigente
+        - in: query
+          name: Turno
+          schema:
+            type: string
+            enum:
+              - Matutino
+              - Vespertino
+          description: Filtrar los alumnos de los grupos por turno escolar (Matutino o
+            Vespertino)
+      responses:
+        "200":
+          description: Grupos asignados al profesor
+  "/api/cursos/carrera/{idCarrera}":
+    get:
+      summary: Obtener todos los grupos de Experiencia Recepcional de una carrera
+        específica
+      tags:
+        - Cursos ER
+      parameters:
+        - in: path
+          name: idCarrera
+          required: true
+          schema:
+            type: integer
+          description: ID de la carrera
+        - in: query
+          name: soloActual
+          schema:
+            type: boolean
+          description: Si es true, solo retorna los grupos del periodo escolar vigente
+        - in: query
+          name: Turno
+          schema:
+            type: string
+            enum:
+              - Matutino
+              - Vespertino
+          description: Filtrar los alumnos inscritos por turno escolar (Matutino o
+            Vespertino)
+      responses:
+        "200":
+          description: Lista de grupos de la carrera con profesores y alumnos asignados
+  /api/cursos/coordinador/grupos:
+    get:
+      summary: Obtener los grupos de la carrera del Coordinador Académico autenticado
+      tags:
+        - Cursos ER
+      parameters:
+        - in: header
+          name: x-numero-personal
+          schema:
+            type: string
+          description: Número de personal del Coordinador Académico o Director de Carrera
+        - in: query
+          name: soloActual
+          schema:
+            type: boolean
+          description: Si es true, solo retorna los grupos del periodo vigente
+        - in: query
+          name: Turno
+          schema:
+            type: string
+            enum:
+              - Matutino
+              - Vespertino
+          description: Filtrar los alumnos por turno escolar (Matutino o Vespertino)
+      responses:
+        "200":
+          description: Grupos de la carrera del coordinador
+  /api/cursos:
+    post:
+      summary: Crear un nuevo curso/NRC de Experiencia Recepcional con su Sección
+        (1-3) y Periodo Escolar
+      tags:
+        - Cursos ER
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - NRC
+              properties:
+                NRC:
+                  type: string
+                  example: "40211"
+                Nombre:
+                  type: string
+                  example: Experiencia Recepcional
+                Seccion:
+                  type: integer
+                  minimum: 1
+                  maximum: 3
+                  example: 1
+                  description: Número de sección o bloque del curso (del 1 al 3)
+                Id_Periodo:
+                  type: integer
+                  example: 2
+                  description: ID del periodo escolar registrado en la tabla Periodos_Escolares
+                    (si se omite, se asigna el periodo actual)
+                Id_Carrera:
+                  type: integer
+                  example: 1
+      responses:
+        "201":
+          description: Curso creado con éxito
+        "400":
+          description: Datos inválidos (Sección fuera de rango 1-3, NRC duplicado o
+            periodo inexistente)
+    get:
+      summary: Listar todos los cursos de Experiencia Recepcional (con filtros por
+        carrera, sección y periodo)
+      tags:
+        - Cursos ER
+      parameters:
+        - in: query
+          name: Id_Carrera
+          schema:
+            type: integer
+          description: Filtrar por ID de la carrera
+        - in: query
+          name: Seccion
+          schema:
+            type: integer
+            enum:
+              - 1
+              - 2
+              - 3
+          description: Filtrar por sección del curso (1, 2 o 3)
+        - in: query
+          name: Id_Periodo
+          schema:
+            type: integer
+          description: Filtrar por ID del periodo escolar
+        - in: query
+          name: soloActual
+          schema:
+            type: boolean
+          description: Si es true, solo muestra los cursos del periodo escolar actual
+      responses:
+        "200":
+          description: Lista de cursos
+  /api/cursos/asignar-profesor:
+    post:
+      summary: Asignar un profesor como titular de un curso/NRC en un periodo escolar
+      tags:
+        - Cursos ER
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - Numero_Personal
+              properties:
+                NRC:
+                  type: string
+                  example: "40211"
+                Id_Curso:
+                  type: integer
+                  example: 1
+                Numero_Personal:
+                  type: string
+                  example: "0007"
+                Id_Periodo:
+                  type: integer
+                  example: 1
+                  description: Opcional. Si no se envía, se utiliza el periodo del curso o el
+                    periodo escolar actual.
+      responses:
+        "201":
+          description: Profesor asignado al curso
+  /api/cursos/inscribir-estudiante:
+    post:
+      summary: Inscribir a un estudiante en un curso/NRC para un periodo escolar
+      tags:
+        - Cursos ER
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - Matricula
+              properties:
+                NRC:
+                  type: string
+                  example: "40211"
+                Id_Curso:
+                  type: integer
+                  example: 1
+                Matricula:
+                  type: string
+                  example: zs21010001
+                Id_Periodo:
+                  type: integer
+                  example: 1
+                  description: Opcional. Si no se envía, se utiliza el periodo del curso o el
+                    periodo escolar actual.
+      responses:
+        "201":
+          description: Estudiante inscrito al curso
+  /api/cursos/inscribir-lote:
+    post:
+      summary: Inscribir un lote de estudiantes a un curso/NRC
+      tags:
+        - Cursos ER
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - Matriculas
+              properties:
+                NRC:
+                  type: string
+                  example: "40211"
+                Id_Curso:
+                  type: integer
+                  example: 1
+                Matriculas:
+                  type: array
+                  items:
+                    type: string
+                  example:
+                    - zs21010001
+                    - zs21010002
+                Id_Periodo:
+                  type: integer
+                  example: 1
+      responses:
+        "200":
+          description: Resultados de inscripción por lote
+  "/api/cursos/{id}":
+    get:
+      summary: Obtener el detalle de un curso con su sección, periodo escolar,
+        profesores y estudiantes asignados
+      tags:
+        - Cursos ER
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Detalle del curso
+    put:
+      summary: Actualizar la información de un curso de Experiencia Recepcional (NRC,
+        Nombre, Sección, Periodo o Carrera)
+      tags:
+        - Cursos ER
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                NRC:
+                  type: string
+                  example: "40211"
+                Nombre:
+                  type: string
+                  example: Experiencia Recepcional
+                Seccion:
+                  type: integer
+                  minimum: 1
+                  maximum: 3
+                  example: 2
+                Id_Periodo:
+                  type: integer
+                  example: 2
+                Id_Carrera:
+                  type: integer
+                  example: 1
+                Numero_Personal:
+                  type: string
+                  nullable: true
+                  example: "0007"
+                  description: Opcional. Reemplaza al profesor titular asignado al curso en su
+                    periodo actual.
+      responses:
+        "200":
+          description: Curso actualizado con éxito
+        "400":
+          description: Error de validación
+    delete:
+      summary: Eliminar un curso de Experiencia Recepcional y sus asignaciones asociadas
+      tags:
+        - Cursos ER
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Curso eliminado correctamente
+        "400":
+          description: Curso no encontrado o error al eliminar
+  "/api/cursos/{id}/estudiantes/{matricula}":
+    delete:
+      summary: Desvincular a un estudiante inscrito en un curso de Experiencia
+        Recepcional
+      tags:
+        - Cursos ER
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+        - in: path
+          name: matricula
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Estudiante desvinculado del curso correctamente
+        "400":
+          description: Curso o inscripción no encontrada
+  "/api/cursos/{id}/profesor/{numeroPersonal}":
+    delete:
+      summary: Desvincular a un profesor titular de un curso de Experiencia Recepcional
+      tags:
+        - Cursos ER
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+        - in: path
+          name: numeroPersonal
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Profesor desvinculado del curso correctamente
+        "400":
+          description: Curso o asignación no encontrada
+  "/api/cursos/{id}/estudiantes":
+    get:
+      summary: Obtener la lista de estudiantes inscritos en un curso específico
+      tags:
+        - Cursos ER
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+        - in: query
+          name: Id_Periodo
+          schema:
+            type: integer
+        - in: query
+          name: Turno
+          schema:
+            type: string
+            enum:
+              - Matutino
+              - Vespertino
+          description: Filtrar por turno escolar del estudiante (Matutino o Vespertino)
+      responses:
+        "200":
+          description: Lista de estudiantes inscritos
+  /api/bitacora:
+    get:
+      summary: Consultar el historial de acciones en la bitácora
+      tags:
+        - Bitácora
+      parameters:
+        - in: query
+          name: Numero_Personal
+          schema:
+            type: string
+          description: Filtrar por número de personal del usuario/secretaria
+        - in: query
+          name: Id_TrabajoR
+          schema:
+            type: integer
+          description: Filtrar por ID de trabajo recepcional
+        - in: query
+          name: Nombreaccion
+          schema:
+            type: string
+          description: Filtrar por nombre de acción (búsqueda parcial)
+        - in: query
+          name: fechaInicio
+          schema:
+            type: string
+            format: date
+          description: Fecha inicial de búsqueda (YYYY-MM-DD)
+        - in: query
+          name: fechaFin
+          schema:
+            type: string
+            format: date
+          description: Fecha final de búsqueda (YYYY-MM-DD)
+        - in: query
+          name: page
+          schema:
+            type: integer
+          description: Opcional. Número de página (>= 1) para respuesta paginada
+        - in: query
+          name: limit
+          schema:
+            type: integer
+          description: Opcional. Límite de registros por página (máx 500)
+      responses:
+        "200":
+          description: Listado de acciones registradas ordenadas cronológicamente
+        "500":
+          description: Error al consultar la bitácora
+    post:
+      summary: Registrar manualmente una acción en la bitácora
+      tags:
+        - Bitácora
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - Nombreaccion
+              properties:
+                Nombreaccion:
+                  type: string
+                  example: Revisión manual de expediente
+                Numero_Personal:
+                  type: string
+                  example: S001
+                Id_TrabajoR:
+                  type: integer
+                  example: 1
+                Detalles:
+                  type: string
+                  example: Se cotejó la documentación impresa con la secretaría
+      responses:
+        "201":
+          description: Acción registrada con éxito
+        "400":
+          description: Datos inválidos
+  /api/auth/login:
+    post:
+      summary: Iniciar sesión en el sistema SGTR-FEI
+      tags:
+        - Autenticación
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - correo
+                - contrasenia
+              properties:
+                correo:
+                  type: string
+                  example: profesor@uv.mx
+                contrasenia:
+                  type: string
+                  example: Password123!
+                password:
+                  type: string
+                  description: Alias opcional de contrasenia
+      responses:
+        "200":
+          description: Autenticación exitosa (retorna token JWT y cookie HttpOnly)
+        "401":
+          description: Credenciales incorrectas
+        "429":
+          description: Demasiados intentos de inicio de sesión
+  /api/auth/logout:
+    post:
+      summary: Cerrar sesión y limpiar la cookie de autenticación
+      tags:
+        - Autenticación
+      responses:
+        "200":
+          description: Sesión cerrada exitosamente
+  /api/auth/me:
+    get:
+      summary: Obtener el perfil del usuario autenticado desde el token JWT
+      tags:
+        - Autenticación
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Datos del usuario autenticado
+        "401":
+          description: No autorizado
+  /api/academicos/titulos:
+    get:
+      summary: Obtener el catálogo de títulos de estudio para académicos y directivos
+        (Licenciado, Maestro, Doctor)
+      tags:
+        - Académicos
+      responses:
+        "200":
+          description: Lista de títulos de estudio
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TituloEstudio"
+  /api/academicos:
+    post:
+      summary: Registrar un nuevo académico (profesor o directivo)
+      tags:
+        - Académicos
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - Numero_Personal
+                - Nombre
+                - ApellidoP
+                - ApellidoM
+                - CorreoInstitucional
+                - Contrasenia
+              properties:
+                Numero_Personal:
+                  type: string
+                  example: "24589"
+                Nombre:
+                  type: string
+                  example: María
+                ApellidoP:
+                  type: string
+                  example: González
+                ApellidoM:
+                  type: string
+                  example: Pérez
+                CorreoInstitucional:
+                  type: string
+                  example: mgonzalez@uv.mx
+                Contrasenia:
+                  type: string
+                  example: temporal123
+                Id_Carrera:
+                  type: integer
+                  example: 1
+                Id_Rol:
+                  type: integer
+                  example: 1
+                Id_Titulo:
+                  type: integer
+                  example: 3
+                  description: "ID del título de estudio (1: Licenciado, 2: Maestro, 3: Doctor)"
+      responses:
+        "201":
+          description: Académico registrado exitosamente
+        "400":
+          description: Error en los datos proporcionados
+    get:
+      summary: Listar todos los académicos registrados (incluyendo su título de
+        estudio, carrera y rol directivo)
+      tags:
+        - Académicos
+      parameters:
+        - in: query
+          name: Id_Carrera
+          schema:
+            type: integer
+        - in: query
+          name: Id_Rol
+          schema:
+            type: integer
+        - in: query
+          name: Id_Titulo
+          schema:
+            type: integer
+          description: Filtrar por título de estudio (1:Licenciado, 2:Maestro, 3:Doctor)
+      responses:
+        "200":
+          description: Lista de académicos obtenida exitosamente
+  "/api/academicos/{numeroPersonal}":
+    put:
+      summary: Actualizar datos o título de estudio de un académico o directivo
+      tags:
+        - Académicos
+      parameters:
+        - in: path
+          name: numeroPersonal
+          required: true
+          schema:
+            type: string
+          description: Número de personal del académico
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                Nombre:
+                  type: string
+                ApellidoP:
+                  type: string
+                ApellidoM:
+                  type: string
+                CorreoInstitucional:
+                  type: string
+                Contrasenia:
+                  type: string
+                  description: Opcional. Solo se actualiza si se envía una nueva contraseña
+                Id_Carrera:
+                  type: integer
+                  nullable: true
+                Id_Rol:
+                  type: integer
+                  nullable: true
+                Id_Titulo:
+                  type: integer
+                  nullable: true
+                  example: 2
+                  description: "1: Licenciado, 2: Maestro, 3: Doctor"
+      responses:
+        "200":
+          description: Académico actualizado exitosamente
+        "400":
+          description: Error al actualizar
+    delete:
+      summary: Eliminar un académico por su número de personal
+      tags:
+        - Académicos
+      parameters:
+        - in: path
+          name: numeroPersonal
+          required: true
+          schema:
+            type: string
+          description: Número de personal del académico
+      responses:
+        "200":
+          description: Académico eliminado correctamente
+        "400":
+          description: Académico no encontrado o error de integridad
+  /api/academicos/externos:
+    get:
+      summary: Listar participantes y académicos externos (alias de
+        /api/participantes-externos)
+      tags:
+        - Académicos
+        - Participantes Externos
+      parameters:
+        - in: query
+          name: Institucion
+          schema:
+            type: string
+          description: Filtrar por institución de procedencia
+        - in: query
+          name: busqueda
+          schema:
+            type: string
+          description: Búsqueda general por nombre, apellido, correo o institución
+      responses:
+        "200":
+          description: Lista de académicos y participantes externos
+  "/api/academicos/externos/{id}":
+    get:
+      summary: Obtener el detalle de un académico externo por ID (alias de
+        /api/participantes-externos/{id})
+      tags:
+        - Académicos
+        - Participantes Externos
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Detalle del académico externo
+        "404":
+          description: No encontrado
+tags:
+  - name: Trabajos Recepcionales
+    description: Gestión del ciclo de vida de los trabajos recepcionales (Casos de
+      uso CU-01 al CU-08)
+  - name: Secretarias
+    description: Gestión y CRUD de Secretarias de Grupo (Personal Administrativo)
+  - name: Participantes
+    description: Gestión unificada de participantes asignados a trabajos
+      recepcionales (académicos y estudiantes)
+  - name: Participantes Externos
+    description: Catálogo y gestión de directores, codirectores o sinodales externos
+      a la Universidad Veracruzana
+  - name: Estudiantes
+    description: Catálogo y gestión de estudiantes de las licenciaturas de la FEI
+  - name: Documentos
+    description: Catálogo institucional de documentos y control de entrega por
+      estudiante y trabajo recepcional
+  - name: Director en Turno
+    description: Gestión del Director de la Facultad en turno y catálogo de Títulos
+      de Estudio
+  - name: Cursos ER
+    description: Gestión de Cursos de Experiencia Recepcional (NRC), secciones,
+      periodos escolares, grupos y asignaciones de profesores y alumnos
+  - name: Bitácora
+    description: Registro y consulta de auditoría de acciones realizadas en el sistema
+  - name: Autenticación
+    description: Gestión de inicio de sesión y credenciales de usuarios
+  - name: Académicos
+    description: Catálogo y gestión de profesores, directivos y títulos de estudio de la FEI
