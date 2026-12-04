@@ -906,6 +906,8 @@ const generarActa = async (idTrabajoRecepcional, opciones = {}, usuario = null) 
             Id_TrabajoR: idTrabajoRecepcional,
             Detalles: `Se verificó el 100% de los documentos requeridos para el trabajo "${trabajoRecepcional.Titulo}". Estado: Pendiente de validación.`
         }, { transaction: t });
+
+        await notificacionService.eliminarMensajesPorTrabajo(idTrabajoRecepcional, { transaction: t });
     });
 
     return await obtenerTrabajoPorId(idTrabajoRecepcional, usuario);

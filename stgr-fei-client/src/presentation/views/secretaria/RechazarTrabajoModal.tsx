@@ -150,7 +150,7 @@ export const RechazarTrabajoModal: React.FC<RechazarTrabajoModalProps> = ({
             <textarea
               id="motivoRechazo"
               rows={4}
-              placeholder="Ejemplo: Se requiere cotejar nuevamente el certificado de estudios del alumno o actualizar el oficio de autorización de publicación..."
+              placeholder="Ejemplo: Falta la autorización del coordinador académico o el oficio de VoBo requiere correcciones..."
               className={`w-full p-2.5 text-xs text-slate-800 bg-white border rounded-lg focus:outline-none focus:ring-2 transition-all resize-y ${
                 errors.motivo
                   ? 'border-red-400 focus:ring-red-400/30'

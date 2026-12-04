@@ -4,12 +4,21 @@
   "main": "index.js",
   "scripts": {
     "start": "node src/app.js",
+    "start:test": "node -r ./src/config/forceTestEnv.js src/app.js",
     "dev": "nodemon src/app.js",
     "db:empty": "node scripts/vaciarBaseDatos.js",
     "db:seed": "node src/seeders/initCatalogos.js",
     "db:seed:full": "node src/seeders/seedDatosIniciales.js",
     "db:migrate:indexes": "node scripts/migrarIndices.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "db:test:empty": "node -r ./src/config/forceTestEnv.js scripts/vaciarBaseDatos.js",
+    "db:test:seed": "node -r ./src/config/forceTestEnv.js src/seeders/initCatalogos.js",
+    "db:test:seed:full": "node -r ./src/config/forceTestEnv.js src/seeders/seedDatosIniciales.js",
+    "db:test:migrate:indexes": "node -r ./src/config/forceTestEnv.js scripts/migrarIndices.js",
+    "db:test:reset": "npm run db:test:empty && npm run db:test:seed && npm run db:test:seed:full && npm run db:test:migrate:indexes",
+    "test": "vitest run",
+    "test:unit": "vitest run tests/unit",
+    "test:integration": "vitest run tests/integration",
+    "test:smoke": "vitest run tests/unit tests/integration"
   },
   "keywords": [],
   "author": "",

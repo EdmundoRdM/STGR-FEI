@@ -1,3 +1,4 @@
+require('../config/loadEnv');
 const bcrypt = require('bcrypt');
 const sequelize = require('../config/database');
 
@@ -30,8 +31,8 @@ const seedDatosIniciales = async () => {
         await sequelize.authenticate();
         console.log('Conexión establecida correctamente.');
 
-        await sequelize.sync({ alter: true });
-        console.log('Esquema de base de datos sincronizado (alter: true).');
+        await sequelize.sync();
+        console.log('Esquema de base de datos sincronizado correctamente.');
 
         // Asegurar normalización: eliminar columnas redundantes de nombre si existieran previamente
         const queryInterface = sequelize.getQueryInterface();
@@ -137,10 +138,17 @@ const seedDatosIniciales = async () => {
             { Id_Documento: 2, NombreDocumento: 'Fotografías impresas' },
             { Id_Documento: 3, NombreDocumento: 'Autorización del coordinador académico' },
             { Id_Documento: 4, NombreDocumento: 'Autorización del coordinador de experiencia recepcional' },
-            { Id_Documento: 5, NombreDocumento: 'Oficio de VoBo de directores y sinodales aprobatorios' }
+            { Id_Documento: 5, NombreDocumento: 'Oficio de Vobo de Directores y sinodales aprobatorios' }
         ];
         for (const doc of documentosData) {
-            await Documento.findOrCreate({ where: { Id_Documento: doc.Id_Documento }, defaults: doc });
+            const [registroDoc, creadoDoc] = await Documento.findOrCreate({
+                where: { Id_Documento: doc.Id_Documento },
+                defaults: doc
+            });
+            if (!creadoDoc && registroDoc.NombreDocumento !== doc.NombreDocumento) {
+                registroDoc.NombreDocumento = doc.NombreDocumento;
+                await registroDoc.save();
+            }
         }
 
         console.log(' Catálogos base sincronizados.');
@@ -410,8 +418,8 @@ const seedDatosIniciales = async () => {
             { Id_Curso: 2, Numero_Personal: '0008', Id_Periodo: 1 },
             // Periodo 2 (Semestre Actual: Ago-Ene 2027)
             { Id_Curso: 3, Numero_Personal: '0003', Id_Periodo: 2 },
-            { Id_Curso: 4, Numero_Personal: '0009', Id_Periodo: 2 },
-            { Id_Curso: 5, Numero_Personal: '0005', Id_Periodo: 2 },
+            { Id_Curso: 4, Numero_Personal: '0005', Id_Periodo: 2 },
+            { Id_Curso: 5, Numero_Personal: '0014', Id_Periodo: 2 },
             // Dos cursos de Experiencia Recepcional a cargo de "Profesor Prueba" (0016)
             { Id_Curso: 6, Numero_Personal: '0016', Id_Periodo: 2 },
             { Id_Curso: 7, Numero_Personal: '0016', Id_Periodo: 2 }

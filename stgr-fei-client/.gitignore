@@ -30,8 +30,17 @@ dist-ssr
 
 # Entorno y credenciales (¡Muy importante!)
 .env
+.env.test
 .env.local
 .env.*.local
+!.env.example
+!.env.test.example
+
+# Reportes y artefactos de pruebas automatizadas (Playwright / Vitest)
+playwright-report/
+test-results/
+blob-report/
+coverage/
 
 # Builds y compilaciones de producción
 /dist

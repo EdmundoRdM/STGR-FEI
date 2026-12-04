@@ -23,7 +23,7 @@ router.use(authMiddleware);
  *     tags: [Documentos]
  *     responses:
  *       200:
- *         description: Lista de los 8 documentos oficiales de titulación
+ *         description: Lista de los 5 documentos oficiales de titulación
  */
 router.get('/', documentoController.obtenerCatalogo);
 

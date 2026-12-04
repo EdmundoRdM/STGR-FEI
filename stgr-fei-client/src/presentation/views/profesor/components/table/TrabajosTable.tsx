@@ -22,6 +22,7 @@ interface TrabajosTableProps {
   onRefetch: () => void;
   onAbrirDetalle: (trabajo: TrabajoRecepcional) => void;
   canVerMotivoRechazo?: (trabajo?: TrabajoRecepcional | null) => boolean;
+  userCanRegistrar?: boolean;
 }
 
 export const TrabajosTable: React.FC<TrabajosTableProps> = ({
@@ -36,6 +37,7 @@ export const TrabajosTable: React.FC<TrabajosTableProps> = ({
   onRefetch,
   onAbrirDetalle,
   canVerMotivoRechazo,
+  userCanRegistrar = true,
 }) => {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
@@ -108,7 +110,9 @@ export const TrabajosTable: React.FC<TrabajosTableProps> = ({
                 <p className="text-[11px] text-slate-400 mt-1">
                   {searchTerm
                     ? 'Pruebe con otro término de búsqueda o filtro de estado'
-                    : 'Utilice el botón "Registrar Trabajo Recepcional" para dar de alta uno'}
+                    : userCanRegistrar
+                      ? 'Utilice el botón "Registrar Trabajo Recepcional" para dar de alta uno'
+                      : 'No cuenta con permisos o grupos activos para registrar trabajos recepcionales.'}
                 </p>
               </td>
             </tr>

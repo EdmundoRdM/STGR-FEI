@@ -1,3 +1,4 @@
+require('../config/loadEnv');
 const rateLimit = require('express-rate-limit');
 
 const ventanaLoginMs = parseInt(process.env.LOGIN_RATE_LIMIT_WINDOW_MS || '', 10) || 15 * 60 * 1000;

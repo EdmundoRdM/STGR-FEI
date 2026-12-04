@@ -92,18 +92,6 @@ const obtenerDirectorVigente = async (fechaConsulta = null) => {
         order: [['Periodo_Inicio', 'DESC']]
     });
 
-    if (!directorVigente) {
-        directorVigente = await DirectorEnTurno.findOne({
-            include: [
-                {
-                    model: TituloEstudio,
-                    attributes: ['Id_Titulo', 'NombreTitulo', 'Abreviatura']
-                }
-            ],
-            order: [['Periodo_Fin', 'DESC']]
-        });
-    }
-
     return directorVigente;
 };
 

@@ -1,3 +1,4 @@
+require('../config/loadEnv');
 const sequelize = require('../config/database');
 const Carrera = require('../models/Carrera');
 const EstadoLista = require('../models/EstadoLista');
@@ -13,16 +14,17 @@ const CursoER = require('../models/CursoER');
 const seedData = async () => {
     try {
         await sequelize.authenticate();
-        console.log('Conexión establecida para el seeder.');
+        console.log(`Conexión establecida para el seeder (esquema: ${sequelize.getDatabaseName()}).`);
 
-        await sequelize.sync({ alter: true });
+        await sequelize.sync();
         console.log('Tablas verificadas/creadas con éxito.');
 
         await Carrera.bulkCreate([
-            { NombreCarrera: 'Ingeniería de Software' },
-            { NombreCarrera: 'Ciencia de Datos' },
-            { NombreCarrera: 'Redes y Servicios de Cómputo' },
-            { NombreCarrera: 'Tecnologías de la Información' }
+            { Id_Carrera: 1, NombreCarrera: 'Ingeniería de Software' },
+            { Id_Carrera: 2, NombreCarrera: 'Ciencia de Datos' },
+            { Id_Carrera: 3, NombreCarrera: 'Ingeniería de Ciberseguridad e Infraestructura de Computo' },
+            { Id_Carrera: 4, NombreCarrera: 'Tecnologías de la Información' },
+            { Id_Carrera: 5, NombreCarrera: 'Estadística' }
         ], { ignoreDuplicates: true }); 
 
         await RolDirectivo.bulkCreate([
@@ -48,36 +50,33 @@ const seedData = async () => {
         ], { updateOnDuplicate: ['EstadoNombre'] }); 
 
         await RolDeParticipacion.bulkCreate([
-            { NombreRol: 'Director' },
-            { NombreRol: 'Codirector' },
-            { NombreRol: 'Presidente' },
-            { NombreRol: 'Secretario' },
-            { NombreRol: 'Vocal' },
-            { NombreRol: 'Sinodal' }
+            { Id_rol: 1, NombreRol: 'Director' },
+            { Id_rol: 2, NombreRol: 'Codirector' },
+            { Id_rol: 3, NombreRol: 'Presidente' },
+            { Id_rol: 4, NombreRol: 'Secretario' },
+            { Id_rol: 5, NombreRol: 'Vocal' },
+            { Id_rol: 6, NombreRol: 'Sinodal' }
         ], { ignoreDuplicates: true }); 
 
         await Documento.bulkCreate([
-            { NombreDocumento: 'Comprobante de no adeudo de servicios bibliotecarios' },
-            { NombreDocumento: 'Arancel de pago para trámite de certificado de estudios' },
-            { NombreDocumento: 'Copia de acta de nacimiento' },
-            { NombreDocumento: 'Copia de CURP' },
-            { NombreDocumento: '5 fotografías tamaño credencial (ovaladas) blanco y negro' },
-            { NombreDocumento: 'Copia de Oficio de autorización de publicación (impresión)' },
-            { NombreDocumento: 'Copia de Oficio de VoBo de directores y sinodales aprobatorios (impresión)' },
-            { NombreDocumento: 'Copia de Oficio de aval de Documento Electrónico (impresión)' }
-        ], { ignoreDuplicates: true }); 
+            { Id_Documento: 1, NombreDocumento: 'Comprobante de no adeudo de servicios bibliotecarios' },
+            { Id_Documento: 2, NombreDocumento: 'Fotografías impresas' },
+            { Id_Documento: 3, NombreDocumento: 'Autorización del coordinador académico' },
+            { Id_Documento: 4, NombreDocumento: 'Autorización del coordinador de experiencia recepcional' },
+            { Id_Documento: 5, NombreDocumento: 'Oficio de Vobo de Directores y sinodales aprobatorios' }
+        ], { updateOnDuplicate: ['NombreDocumento'] });
 
         await PeriodosEscolares.bulkCreate([
-            { Fecha_inicio: '2026-02-01', Fecha_fin: '2026-07-31', Nomenclatura: 'Feb-Jul 2026' },
-            { Fecha_inicio: '2026-08-01', Fecha_fin: '2027-01-31', Nomenclatura: 'Ago-Ene 2027' }
+            { Id_Periodo: 1, Fecha_inicio: '2026-02-01', Fecha_fin: '2026-07-31', Nomenclatura: 'Feb-Jul 2026' },
+            { Id_Periodo: 2, Fecha_inicio: '2026-08-01', Fecha_fin: '2027-01-31', Nomenclatura: 'Ago-Ene 2027' }
         ], { ignoreDuplicates: true });
 
         await Lugar.bulkCreate([
-            { Nombre: 'Auditorio FEI', Estado: 'disponible' },
-            { Nombre: 'Salon Cristal', Estado: 'disponible' },
-            { Nombre: 'Salon Murales', Estado: 'disponible' },
-            { Nombre: 'Audiovisual', Estado: 'disponible' },
-            { Nombre: 'Centro de Cómputo', Estado: 'no_disponible' }
+            { Id_Lugar: 1, Nombre: 'Auditorio FEI', Estado: 'disponible' },
+            { Id_Lugar: 2, Nombre: 'Salon Cristal', Estado: 'disponible' },
+            { Id_Lugar: 3, Nombre: 'Salon Murales', Estado: 'disponible' },
+            { Id_Lugar: 4, Nombre: 'Audiovisual', Estado: 'disponible' },
+            { Id_Lugar: 5, Nombre: 'Centro de Cómputo', Estado: 'no_disponible' }
         ], { ignoreDuplicates: true });
 
         await CursoER.bulkCreate([

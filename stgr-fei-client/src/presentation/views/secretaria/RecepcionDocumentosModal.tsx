@@ -14,7 +14,6 @@ import {
   Eye,
 } from 'lucide-react';
 import { documentoService } from '@/services/documentos/documentoService';
-import { trabajoService } from '@/services/trabajos/trabajoService';
 import type { TrabajoRecepcional } from '@/domain/models/trabajo.types';
 import { normalizeEstadoNombre } from '@/utils/roleUtils';
 import { QUERY_STALE_TIME } from '@/config/queryConfig';
@@ -99,15 +98,6 @@ export const RecepcionDocumentosModal: React.FC<RecepcionDocumentosModalProps> =
         Numero_Personal: numeroPersonal,
       });
 
-      // Mantener el trabajo en estado 'En recepción' al guardar la lista de documentos;
-      // el cambio a 'Pendiente de validación' se realiza explícitamente con el botón "Enviar a validación".
-      const estadoPrevio = normalizeEstadoNombre(
-        trabajo?.EstadoListum?.EstadoNombre || trabajo?.EstadoLista?.EstadoNombre
-      );
-      if (estadoPrevio === 'En recepción') {
-        await trabajoService.cambiarEstado(idTrabajo, 'En recepción', numeroPersonal).catch(() => {});
-      }
-
       return resLote;
     },
     onSuccess: () => {
@@ -137,7 +127,11 @@ export const RecepcionDocumentosModal: React.FC<RecepcionDocumentosModalProps> =
 
   const handleGuardar = async () => {
     if (readOnly) return;
-    await guardarLoteMutation.mutateAsync();
+    try {
+      await guardarLoteMutation.mutateAsync();
+    } catch {
+      // El error de red o servidor ya es notificado al usuario en guardarLoteMutation.onError
+    }
   };
 
   const currentEstudiante = useMemo(() => {

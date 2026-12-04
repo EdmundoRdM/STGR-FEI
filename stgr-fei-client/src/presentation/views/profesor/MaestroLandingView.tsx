@@ -296,6 +296,7 @@ export const MaestroLandingView: React.FC = () => {
               onRefetch={() => refetch()}
               onAbrirDetalle={handleAbrirDetalle}
               canVerMotivoRechazo={canVerMotivoRechazo}
+              userCanRegistrar={userCanRegistrar}
             />
           </div>
         )}

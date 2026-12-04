@@ -1,4 +1,5 @@
-require('dotenv').config();
+const { assertTestDbIsolation } = require('../src/config/loadEnv');
+assertTestDbIsolation();
 const sequelize = require('../src/config/database');
 
 const INDICES_OBJETIVO = [

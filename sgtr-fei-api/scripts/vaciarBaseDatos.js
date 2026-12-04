@@ -1,4 +1,4 @@
-require('dotenv').config();
+const { assertTestDbIsolation, TEST_DB_NAME } = require('../src/config/loadEnv');
 const sequelize = require('../src/config/database');
 
 const Carrera = require('../src/models/Carrera');
@@ -44,7 +44,8 @@ const catalogosBase = {
         { Id_Rol: 1, Nombre_Rol: 'Director de facultad' },
         { Id_Rol: 2, Nombre_Rol: 'Secretario Academico' },
         { Id_Rol: 3, Nombre_Rol: 'Jefe de Carrera' },
-        { Id_Rol: 4, Nombre_Rol: 'Coordinador Academico' }
+        { Id_Rol: 4, Nombre_Rol: 'Coordinador Academico' },
+        { Id_Rol: 5, Nombre_Rol: 'Administrador' }
     ],
     estados: [
         { Id_Estado: 1, EstadoNombre: 'Borrador' },
@@ -74,20 +75,32 @@ const catalogosBase = {
     ],
     documentos: [
         { Id_Documento: 1, NombreDocumento: 'Comprobante de no adeudo de servicios bibliotecarios' },
-        { Id_Documento: 2, NombreDocumento: 'Arancel de pago para trámite de certificado de estudios' },
-        { Id_Documento: 3, NombreDocumento: 'Copia de acta de nacimiento' },
-        { Id_Documento: 4, NombreDocumento: 'Copia de CURP' },
-        { Id_Documento: 5, NombreDocumento: '5 fotografías tamaño credencial (ovaladas) blanco y negro' },
-        { Id_Documento: 6, NombreDocumento: 'Copia de Oficio de autorización de publicación (impresión)' },
-        { Id_Documento: 7, NombreDocumento: 'Copia de Oficio de VoBo de directores y sinodales aprobatorios (impresión)' },
-        { Id_Documento: 8, NombreDocumento: 'Copia de Oficio de aval de Documento Electrónico (impresión)' }
+        { Id_Documento: 2, NombreDocumento: 'Fotografías impresas' },
+        { Id_Documento: 3, NombreDocumento: 'Autorización del coordinador académico' },
+        { Id_Documento: 4, NombreDocumento: 'Autorización del coordinador de experiencia recepcional' },
+        { Id_Documento: 5, NombreDocumento: 'Oficio de Vobo de Directores y sinodales aprobatorios' }
     ]
 };
 
 const limpiarYPreservarCatalogos = async () => {
     try {
+        assertTestDbIsolation();
+        const targetDbName = process.env.DB_NAME;
+        if (!targetDbName) {
+            throw new Error('[vaciarBaseDatos] DB_NAME no está definido. Operación cancelada por seguridad.');
+        }
+        console.log(` [vaciarBaseDatos] Esquema objetivo: ${targetDbName} (NODE_ENV=${process.env.NODE_ENV || 'development'})`);
+
         await sequelize.authenticate();
-        console.log(' Conexión establecida con MySQL.');
+        const activeDbName = sequelize.getDatabaseName();
+        if (process.env.NODE_ENV === 'test' && activeDbName !== TEST_DB_NAME) {
+            throw new Error(
+                `[SEGURIDAD ENTORNOS] vaciarBaseDatos abortado: se esperaba '${TEST_DB_NAME}', esquema activo: '${activeDbName}'.`
+            );
+        }
+        console.log(` Conexión establecida con MySQL (esquema activo: ${activeDbName}).`);
+
+        await sequelize.sync();
 
         await sequelize.query('SET FOREIGN_KEY_CHECKS = 0;');
         console.log(' Restricciones de claves foráneas desactivadas temporalmente.');
@@ -145,6 +158,7 @@ const limpiarYPreservarCatalogos = async () => {
 
     } catch (error) {
         console.error(' Error durante la limpieza de la base de datos:', error);
+        process.exitCode = 1;
     } finally {
         await sequelize.close();
     }

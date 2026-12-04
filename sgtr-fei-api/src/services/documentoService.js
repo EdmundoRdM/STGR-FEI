@@ -17,28 +17,7 @@ const sincronizarEstadoPorChecklist = async (Id_TrabajoR, Numero_Personal = null
     const estadoActual = est ? est.EstadoNombre : '';
     const checklist = await obtenerChecklistPorTrabajo(Id_TrabajoR);
 
-    if (estadoActual === 'En recepción' && checklist.checklistCompleto) {
-        const estadoPendiente = await EstadoLista.findOne({ where: { EstadoNombre: 'Pendiente de validación' } });
-        if (estadoPendiente) {
-            const cambio = await estadoTrabajoService.registrarCambioEstado(Id_TrabajoR, estadoPendiente.Id_Estado, {
-                Numero_Personal
-            });
-            await bitacoraService.registrarAccion({
-                Nombreaccion: 'Recepción completa de documentos',
-                Numero_Personal: Numero_Personal || null,
-                Id_TrabajoR,
-                Detalles: `La secretaría de grupo completó el 100% de documentos para el trabajo "${trabajo.Titulo}". Estado actualizado a 'Pendiente de validación'.`
-            });
-            return {
-                estadoActual: estadoPendiente.EstadoNombre,
-                Id_Estado: estadoPendiente.Id_Estado,
-                Fecha_Cambio_Estado: cambio.Fecha,
-                Numero_Personal_Estado: cambio.Numero_Personal,
-                checklistCompleto: true,
-                cambioAutomatico: true
-            };
-        }
-    } else if (estadoActual === 'Pendiente de validación' && !checklist.checklistCompleto) {
+    if (estadoActual === 'Pendiente de validación' && !checklist.checklistCompleto) {
         const estadoEnRecepcion = await EstadoLista.findOne({ where: { EstadoNombre: 'En recepción' } });
         if (estadoEnRecepcion) {
             const cambio = await estadoTrabajoService.registrarCambioEstado(Id_TrabajoR, estadoEnRecepcion.Id_Estado, {
@@ -141,10 +120,12 @@ const obtenerChecklistPorTrabajo = async (idTrabajoR) => {
     const checklistCompleto = totalDocumentosRequeridos > 0 && totalEntregados === totalDocumentosRequeridos;
     const porcentajeAvance = totalDocumentosRequeridos > 0 ? Math.round((totalEntregados / totalDocumentosRequeridos) * 100) : 0;
 
+    const estadoTrabajoObj = trabajo.EstadoLista || trabajo.EstadoListum;
+
     return {
         Id_TrabajoR: trabajo.Id_TrabajoR,
         Titulo: trabajo.Titulo,
-        Estado: trabajo.EstadoLista ? trabajo.EstadoLista.EstadoNombre : 'Desconocido',
+        Estado: estadoTrabajoObj ? estadoTrabajoObj.EstadoNombre : 'Desconocido',
         totalDocumentosRequeridos,
         totalEntregados,
         porcentajeAvance,
