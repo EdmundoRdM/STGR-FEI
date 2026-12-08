@@ -33,13 +33,29 @@ export const TrabajosTableHeader: React.FC<TrabajosTableHeaderProps> = ({
 
   const renderSortIndicator = (field: SortField) => {
     if (sortField !== field) {
-      return <ChevronsUpDown className="w-3.5 h-3.5 text-slate-400 ml-1 inline-block shrink-0" />;
+      return (
+        <ChevronsUpDown
+          aria-hidden="true"
+          className="w-3.5 h-3.5 text-slate-400 ml-1 inline-block shrink-0"
+        />
+      );
     }
     return sortOrder === 'asc' ? (
-      <ChevronUp className="w-3.5 h-3.5 text-[#003882] ml-1 inline-block shrink-0 stroke-[2.5]" />
+      <ChevronUp
+        aria-hidden="true"
+        className="w-3.5 h-3.5 text-[#003882] ml-1 inline-block shrink-0 stroke-[2.5]"
+      />
     ) : (
-      <ChevronDown className="w-3.5 h-3.5 text-[#003882] ml-1 inline-block shrink-0 stroke-[2.5]" />
+      <ChevronDown
+        aria-hidden="true"
+        className="w-3.5 h-3.5 text-[#003882] ml-1 inline-block shrink-0 stroke-[2.5]"
+      />
     );
+  };
+
+  const getAriaSort = (field: SortField): 'ascending' | 'descending' | undefined => {
+    if (sortField !== field) return undefined;
+    return sortOrder === 'asc' ? 'ascending' : 'descending';
   };
 
   return (
@@ -47,50 +63,68 @@ export const TrabajosTableHeader: React.FC<TrabajosTableHeaderProps> = ({
       <tr className="border-b border-slate-200 text-slate-600 font-bold text-[11px] uppercase tracking-wider select-none bg-white">
         {showFolioColumn && (
           <th
-            onClick={() => onSort('folio')}
-            className="py-3.5 px-4 text-left hover:text-slate-900 transition-colors cursor-pointer whitespace-nowrap w-36"
-            title="Ordenar por tomo y folio"
+            scope="col"
+            aria-sort={getAriaSort('folio')}
+            className="text-left whitespace-nowrap w-36 p-0"
           >
-            <div className="inline-flex items-center">
+            <button
+              type="button"
+              onClick={() => onSort('folio')}
+              {...({ 'aria-description': 'Ordenable' } as React.ButtonHTMLAttributes<HTMLButtonElement>)}
+              title="Ordenar por tomo y folio"
+              className="w-full py-3.5 px-4 text-left inline-flex items-center uppercase tracking-wider font-bold text-[11px] text-slate-600 hover:text-slate-900 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#003882] focus-visible:-outline-offset-2"
+            >
               <span>Folio</span>
               {renderSortIndicator('folio')}
-            </div>
+            </button>
           </th>
         )}
 
         <th
-          onClick={() => onSort('modalidad')}
-          className="py-3.5 px-4 text-left hover:text-slate-900 transition-colors cursor-pointer min-w-[260px]"
-          title="Ordenar por modalidad"
+          scope="col"
+          aria-sort={getAriaSort('modalidad')}
+          className="text-left min-w-[260px] p-0"
         >
-          <div className="inline-flex items-center">
+          <button
+            type="button"
+            onClick={() => onSort('modalidad')}
+            {...({ 'aria-description': 'Ordenable' } as React.ButtonHTMLAttributes<HTMLButtonElement>)}
+            title="Ordenar por modalidad"
+            className="w-full py-3.5 px-4 text-left inline-flex items-center uppercase tracking-wider font-bold text-[11px] text-slate-600 hover:text-slate-900 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#003882] focus-visible:-outline-offset-2"
+          >
             <span>Trabajo y Alumno</span>
             {renderSortIndicator('modalidad')}
-          </div>
+          </button>
         </th>
 
-        <th className="py-3.5 px-4 text-left min-w-[220px]">
+        <th scope="col" className="py-3.5 px-4 text-left min-w-[220px]">
           Comité Académico
         </th>
 
         <th
-          onClick={() => onSort('fecha')}
-          className="py-3.5 px-4 text-left hover:text-slate-900 transition-colors cursor-pointer whitespace-nowrap w-48"
-          title="Ordenar por fecha de defensa"
+          scope="col"
+          aria-sort={getAriaSort('fecha')}
+          className="text-left whitespace-nowrap w-48 p-0"
         >
-          <div className="inline-flex items-center">
+          <button
+            type="button"
+            onClick={() => onSort('fecha')}
+            {...({ 'aria-description': 'Ordenable' } as React.ButtonHTMLAttributes<HTMLButtonElement>)}
+            title="Ordenar por fecha de defensa"
+            className="w-full py-3.5 px-4 text-left inline-flex items-center uppercase tracking-wider font-bold text-[11px] text-slate-600 hover:text-slate-900 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#003882] focus-visible:-outline-offset-2"
+          >
             <span>Defensa</span>
             {renderSortIndicator('fecha')}
-          </div>
+          </button>
         </th>
 
         {showEstadoColumn && (
-          <th className="py-3.5 px-4 text-left whitespace-nowrap w-52">
+          <th scope="col" className="py-3.5 px-4 text-left whitespace-nowrap w-52">
             {getEstadoColumnTitle()}
           </th>
         )}
 
-        <th className="py-3.5 px-4 text-left whitespace-nowrap w-32">
+        <th scope="col" className="py-3.5 px-4 text-left whitespace-nowrap w-32">
           Acciones
         </th>
       </tr>

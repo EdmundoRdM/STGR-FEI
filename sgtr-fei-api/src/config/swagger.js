@@ -267,6 +267,29 @@ const swaggerDefinition = {
                     Id_Carrera: { type: 'integer', example: 1 }
                 }
             },
+            PeriodoEscolarDTO: {
+                type: 'object',
+                properties: {
+                    Id_Periodo: { type: 'integer', example: 2 },
+                    Nomenclatura: { type: 'string', example: 'Ago-Ene 2027' },
+                    Fecha_inicio: { type: 'string', format: 'date', example: '2026-08-01' },
+                    Fecha_fin: { type: 'string', format: 'date', example: '2027-01-31' },
+                    Es_Vigente: { type: 'boolean', example: true },
+                    Activo: { type: 'boolean', example: true },
+                    esVigenteEfectivo: { type: 'boolean', example: true },
+                    totalCursos: { type: 'integer', example: 5 }
+                }
+            },
+            PeriodoEscolarInputDTO: {
+                type: 'object',
+                required: ['Nomenclatura', 'Fecha_inicio', 'Fecha_fin'],
+                properties: {
+                    Nomenclatura: { type: 'string', minLength: 3, maxLength: 80, example: 'Feb-Jul 2027' },
+                    Fecha_inicio: { type: 'string', format: 'date', example: '2027-02-01' },
+                    Fecha_fin: { type: 'string', format: 'date', example: '2027-07-31' },
+                    Activo: { type: 'boolean', example: true }
+                }
+            },
             ErrorRespuesta: {
                 type: 'object',
                 properties: {
@@ -282,7 +305,9 @@ const swaggerOptions = {
     swaggerDefinition,
     apis: [
         './src/routes/*.js',
-        path.join(__dirname, '../routes/*.js').replace(/\\/g, '/')
+        './src/modules/*/presentation/*Routes.js',
+        path.join(__dirname, '../routes/*.js').replace(/\\/g, '/'),
+        path.join(__dirname, '../modules/*/presentation/*Routes.js').replace(/\\/g, '/')
     ]
 };
 

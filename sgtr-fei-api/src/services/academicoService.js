@@ -1,3 +1,4 @@
+const { Op } = require('sequelize');
 const sequelize = require('../config/database');
 const bcrypt = require('bcrypt');
 const Academico = require('../models/Academico');
@@ -10,6 +11,7 @@ const TrabajoRecepcional = require('../models/TrabajoRecepcional');
 const EstadoTrabajoRecepcional = require('../models/EstadoTrabajoRecepcional');
 const BitacoraAcciones = require('../models/BitacoraAcciones');
 const bitacoraService = require('./bitacoraService');
+const { AppError } = require('../utils/errorHandler');
 
 const INCLUDE_DETALLE_ACADEMICO = [
     { model: RolDirectivo, attributes: ['Id_Rol', 'Nombre_Rol'] },
@@ -138,10 +140,49 @@ const obtenerPerfilAcademico = async (Numero_Personal) => {
 const actualizarAcademico = async (Numero_Personal, datosActualizacion) => {
     const academico = await Academico.findByPk(Numero_Personal);
     if (!academico) {
-        throw new Error(`Académico con número de personal ${Numero_Personal} no encontrado`);
+        throw new AppError(`Académico con número de personal ${Numero_Personal} no encontrado`, 404);
+    }
+
+    const numeroActual = academico.Numero_Personal;
+    let numeroFinal = numeroActual;
+
+    if (datosActualizacion.Numero_Personal !== undefined) {
+        const nuevoNumero = String(datosActualizacion.Numero_Personal).trim();
+        if (!nuevoNumero) {
+            throw new AppError('El número de personal no puede quedar vacío', 400);
+        }
+        if (nuevoNumero !== numeroActual) {
+            const duplicadoNumero = await Academico.findByPk(nuevoNumero);
+            if (
+                duplicadoNumero &&
+                String(duplicadoNumero.Numero_Personal).toLowerCase() !== String(numeroActual).toLowerCase()
+            ) {
+                throw new AppError(`Ya existe un académico registrado con el número de personal ${nuevoNumero}`, 409);
+            }
+            numeroFinal = nuevoNumero;
+        }
     }
 
     const datosNormalizados = { ...datosActualizacion };
+    if (datosNormalizados.CorreoInstitucional !== undefined) {
+        const correoLimpio = String(datosNormalizados.CorreoInstitucional).trim();
+        if (!correoLimpio) {
+            throw new AppError('El correo institucional no puede quedar vacío', 400);
+        }
+        if (correoLimpio !== academico.CorreoInstitucional) {
+            const duplicadoCorreo = await Academico.findOne({
+                where: {
+                    CorreoInstitucional: correoLimpio,
+                    Numero_Personal: { [Op.ne]: numeroActual }
+                }
+            });
+            if (duplicadoCorreo) {
+                throw new AppError(`El correo ${correoLimpio} ya está registrado en otro académico`, 409);
+            }
+        }
+        datosNormalizados.CorreoInstitucional = correoLimpio;
+    }
+
     if (datosNormalizados.Id_Carrera !== undefined) {
         datosNormalizados.Id_Carrera = normalizarFkOpcional(datosNormalizados.Id_Carrera);
     }
@@ -158,23 +199,48 @@ const actualizarAcademico = async (Numero_Personal, datosActualizacion) => {
         Id_Titulo: datosNormalizados.Id_Titulo
     });
 
-    if (datosNormalizados.Contrasenia && String(datosNormalizados.Contrasenia).trim() !== '') {
-        const salt = await bcrypt.genSalt(10);
-        datosNormalizados.Contrasenia = await bcrypt.hash(String(datosNormalizados.Contrasenia), salt);
-    } else {
-        delete datosNormalizados.Contrasenia;
-    }
-
-    const camposPermitidos = ['Nombre', 'ApellidoP', 'ApellidoM', 'CorreoInstitucional', 'Contrasenia', 'Id_Carrera', 'Id_Rol', 'Id_Titulo'];
-    camposPermitidos.forEach(campo => {
+    const cambios = {};
+    const camposPermitidos = ['Nombre', 'ApellidoP', 'ApellidoM', 'CorreoInstitucional', 'Id_Carrera', 'Id_Rol', 'Id_Titulo'];
+    camposPermitidos.forEach((campo) => {
         if (datosNormalizados[campo] !== undefined) {
-            academico[campo] = datosNormalizados[campo];
+            cambios[campo] = typeof datosNormalizados[campo] === 'string'
+                ? datosNormalizados[campo].trim()
+                : datosNormalizados[campo];
         }
     });
 
-    await academico.save();
+    if (datosNormalizados.Contrasenia && String(datosNormalizados.Contrasenia).trim() !== '') {
+        const salt = await bcrypt.genSalt(10);
+        cambios.Contrasenia = await bcrypt.hash(String(datosNormalizados.Contrasenia), salt);
+    }
 
-    return await Academico.findByPk(Numero_Personal, {
+    if (numeroFinal !== numeroActual) {
+        cambios.Numero_Personal = numeroFinal;
+    }
+
+    await sequelize.transaction(async (t) => {
+        await Academico.update(cambios, {
+            where: { Numero_Personal: numeroActual },
+            transaction: t
+        });
+
+        if (numeroFinal !== numeroActual) {
+            await BitacoraAcciones.update(
+                { Numero_Personal: numeroFinal },
+                { where: { Numero_Personal: numeroActual }, transaction: t }
+            );
+            await TrabajoRecepcional.update(
+                { Numero_Personal_Estado: numeroFinal },
+                { where: { Numero_Personal_Estado: numeroActual }, transaction: t }
+            );
+            await EstadoTrabajoRecepcional.update(
+                { Numero_Personal: numeroFinal },
+                { where: { Numero_Personal: numeroActual }, transaction: t }
+            );
+        }
+    });
+
+    return await Academico.findByPk(numeroFinal, {
         attributes: { exclude: ['Contrasenia'] },
         include: INCLUDE_DETALLE_ACADEMICO
     });

@@ -1,3 +1,4 @@
+const { Op } = require('sequelize');
 const sequelize = require('../config/database');
 const SecretariaGrupo = require('../models/SecretariaGrupo');
 const BitacoraAcciones = require('../models/BitacoraAcciones');
@@ -5,22 +6,29 @@ const TrabajoRecepcional = require('../models/TrabajoRecepcional');
 const EstadoTrabajoRecepcional = require('../models/EstadoTrabajoRecepcional');
 const bcrypt = require('bcrypt');
 const bitacoraService = require('./bitacoraService');
+const { AppError } = require('../utils/errorHandler');
 
 const crearSecretaria = async (datos) => {
     const { Numero_Personal, Nombre, ApellidoP, ApellidoM, CorreoInstitucional, Contrasenia, Rol } = datos;
 
     if (!Numero_Personal || !Nombre || !ApellidoP || !ApellidoM || !CorreoInstitucional) {
-        throw new Error('Todos los campos obligatorios deben ser proporcionados: Numero_Personal, Nombre, ApellidoP, ApellidoM, CorreoInstitucional');
+        throw new AppError(
+            'Todos los campos obligatorios deben ser proporcionados: Numero_Personal, Nombre, ApellidoP, ApellidoM, CorreoInstitucional',
+            400
+        );
     }
 
-    const existeNumero = await SecretariaGrupo.findByPk(Numero_Personal);
+    const numeroLimpio = String(Numero_Personal).trim();
+    const correoLimpio = String(CorreoInstitucional).trim();
+
+    const existeNumero = await SecretariaGrupo.findByPk(numeroLimpio);
     if (existeNumero) {
-        throw new Error(`Ya existe una secretaria registrada con el número de personal ${Numero_Personal}`);
+        throw new AppError(`Ya existe una secretaria registrada con el número de personal ${numeroLimpio}`, 409);
     }
 
-    const existeCorreo = await SecretariaGrupo.findOne({ where: { CorreoInstitucional } });
+    const existeCorreo = await SecretariaGrupo.findOne({ where: { CorreoInstitucional: correoLimpio } });
     if (existeCorreo) {
-        throw new Error(`Ya existe una secretaria registrada con el correo ${CorreoInstitucional}`);
+        throw new AppError(`Ya existe una secretaria registrada con el correo ${correoLimpio}`, 409);
     }
 
     let passwordHasheada = null;
@@ -29,11 +37,11 @@ const crearSecretaria = async (datos) => {
     }
 
     const nuevaSecretaria = await SecretariaGrupo.create({
-        Numero_Personal,
+        Numero_Personal: numeroLimpio,
         Nombre,
         ApellidoP,
         ApellidoM,
-        CorreoInstitucional,
+        CorreoInstitucional: correoLimpio,
         Contrasenia: passwordHasheada,
         Rol: Rol || 'Secretaria de Grupo'
     });
@@ -41,7 +49,7 @@ const crearSecretaria = async (datos) => {
     await bitacoraService.registrarAccion({
         Nombreaccion: 'Alta de secretaria de grupo',
         Numero_Personal: nuevaSecretaria.Numero_Personal,
-        Detalles: `Se registró a la secretaria ${Nombre} ${ApellidoP} (${Numero_Personal})`
+        Detalles: `Se registró a la secretaria ${Nombre} ${ApellidoP} (${numeroLimpio})`
     });
 
     const respuesta = nuevaSecretaria.toJSON();
@@ -75,7 +83,7 @@ const obtenerSecretariaPorId = async (id) => {
     }
 
     if (!secretaria) {
-        throw new Error(`Secretaria no encontrada con identificador ${id}`);
+        throw new AppError(`Secretaria no encontrada con identificador ${id}`, 404);
     }
 
     return secretaria;
@@ -89,40 +97,98 @@ const actualizarSecretaria = async (id, datosActualizacion) => {
     }
 
     if (!secretaria) {
-        throw new Error(`Secretaria no encontrada con identificador ${id}`);
+        throw new AppError(`Secretaria no encontrada con identificador ${id}`, 404);
     }
 
-    if (datosActualizacion.CorreoInstitucional && datosActualizacion.CorreoInstitucional !== secretaria.CorreoInstitucional) {
-        const correoExistente = await SecretariaGrupo.findOne({
-            where: { CorreoInstitucional: datosActualizacion.CorreoInstitucional }
-        });
-        if (correoExistente) {
-            throw new Error(`El correo ${datosActualizacion.CorreoInstitucional} ya está registrado`);
+    const numeroActual = secretaria.Numero_Personal;
+    let numeroFinal = numeroActual;
+
+    if (datosActualizacion.Numero_Personal !== undefined) {
+        const nuevoNumero = String(datosActualizacion.Numero_Personal).trim();
+        if (!nuevoNumero) {
+            throw new AppError('El número de personal no puede quedar vacío', 400);
+        }
+        if (nuevoNumero !== numeroActual) {
+            const numeroExistente = await SecretariaGrupo.findByPk(nuevoNumero);
+            if (
+                numeroExistente &&
+                String(numeroExistente.Numero_Personal).toLowerCase() !== String(numeroActual).toLowerCase()
+            ) {
+                throw new AppError(`Ya existe una secretaria registrada con el número de personal ${nuevoNumero}`, 409);
+            }
+            numeroFinal = nuevoNumero;
         }
     }
 
-    if (datosActualizacion.Contrasenia) {
-        datosActualizacion.Contrasenia = await bcrypt.hash(datosActualizacion.Contrasenia, 10);
+    if (datosActualizacion.CorreoInstitucional !== undefined) {
+        const correoLimpio = String(datosActualizacion.CorreoInstitucional).trim();
+        if (!correoLimpio) {
+            throw new AppError('El correo institucional no puede quedar vacío', 400);
+        }
+        if (correoLimpio !== secretaria.CorreoInstitucional) {
+            const correoExistente = await SecretariaGrupo.findOne({
+                where: {
+                    CorreoInstitucional: correoLimpio,
+                    Numero_Personal: { [Op.ne]: numeroActual }
+                }
+            });
+            if (correoExistente) {
+                throw new AppError(`El correo ${correoLimpio} ya está registrado`, 409);
+            }
+        }
     }
 
-    const camposPermitidos = ['Nombre', 'ApellidoP', 'ApellidoM', 'CorreoInstitucional', 'Contrasenia', 'Rol'];
-    camposPermitidos.forEach(campo => {
+    const cambios = {};
+    const camposPermitidos = ['Nombre', 'ApellidoP', 'ApellidoM', 'CorreoInstitucional', 'Rol'];
+    camposPermitidos.forEach((campo) => {
         if (datosActualizacion[campo] !== undefined) {
-            secretaria[campo] = datosActualizacion[campo];
+            cambios[campo] = typeof datosActualizacion[campo] === 'string'
+                ? datosActualizacion[campo].trim()
+                : datosActualizacion[campo];
         }
     });
 
-    await secretaria.save();
+    if (datosActualizacion.Contrasenia && String(datosActualizacion.Contrasenia).trim() !== '') {
+        cambios.Contrasenia = await bcrypt.hash(String(datosActualizacion.Contrasenia), 10);
+    }
+
+    if (numeroFinal !== numeroActual) {
+        cambios.Numero_Personal = numeroFinal;
+    }
+
+    await sequelize.transaction(async (t) => {
+        await SecretariaGrupo.update(cambios, {
+            where: { Numero_Personal: numeroActual },
+            transaction: t
+        });
+
+        if (numeroFinal !== numeroActual) {
+            await BitacoraAcciones.update(
+                { Numero_Personal: numeroFinal },
+                { where: { Numero_Personal: numeroActual }, transaction: t }
+            );
+            await TrabajoRecepcional.update(
+                { Numero_Personal_Estado: numeroFinal },
+                { where: { Numero_Personal_Estado: numeroActual }, transaction: t }
+            );
+            await EstadoTrabajoRecepcional.update(
+                { Numero_Personal: numeroFinal },
+                { where: { Numero_Personal: numeroActual }, transaction: t }
+            );
+        }
+    });
+
+    const actualizada = await SecretariaGrupo.findByPk(numeroFinal, {
+        attributes: { exclude: ['Contrasenia'] }
+    });
 
     await bitacoraService.registrarAccion({
         Nombreaccion: 'Actualización de secretaria de grupo',
-        Numero_Personal: secretaria.Numero_Personal,
-        Detalles: `Se actualizaron los datos de la secretaria ${secretaria.Nombre} ${secretaria.ApellidoP}`
+        Numero_Personal: actualizada.Numero_Personal,
+        Detalles: `Se actualizaron los datos de la secretaria ${actualizada.Nombre} ${actualizada.ApellidoP} (${numeroFinal})`
     });
 
-    const respuesta = secretaria.toJSON();
-    delete respuesta.Contrasenia;
-    return respuesta;
+    return actualizada.toJSON();
 };
 
 const eliminarSecretaria = async (id) => {
@@ -133,7 +199,7 @@ const eliminarSecretaria = async (id) => {
     }
 
     if (!secretaria) {
-        throw new Error(`Secretaria no encontrada con identificador ${id}`);
+        throw new AppError(`Secretaria no encontrada con identificador ${id}`, 404);
     }
 
     const numPersonal = secretaria.Numero_Personal;

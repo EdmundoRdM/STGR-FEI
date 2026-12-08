@@ -23,6 +23,7 @@ interface TrabajosTableProps {
   onAbrirDetalle: (trabajo: TrabajoRecepcional) => void;
   canVerMotivoRechazo?: (trabajo?: TrabajoRecepcional | null) => boolean;
   userCanRegistrar?: boolean;
+  emptySubtitle?: string;
 }
 
 export const TrabajosTable: React.FC<TrabajosTableProps> = ({
@@ -38,6 +39,7 @@ export const TrabajosTable: React.FC<TrabajosTableProps> = ({
   onAbrirDetalle,
   canVerMotivoRechazo,
   userCanRegistrar = true,
+  emptySubtitle,
 }) => {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
@@ -62,7 +64,12 @@ export const TrabajosTable: React.FC<TrabajosTableProps> = ({
   const visibleColCount = 4 + (showFolioColumn ? 1 : 0) + (showEstadoColumn ? 1 : 0);
 
   return (
-    <div className="w-full overflow-x-auto bg-white rounded-xl border border-slate-200/80 shadow-2xs">
+    <div
+      role="region"
+      aria-label="Tabla de trabajos recepcionales"
+      tabIndex={0}
+      className="w-full overflow-x-auto bg-white rounded-xl border border-slate-200/80 shadow-2xs focus:outline-none focus-visible:ring-2 focus-visible:ring-[#003882]/40"
+    >
       <table className="w-full text-xs text-left border-collapse table-auto">
         <TrabajosTableHeader
           sortField={sortField}
@@ -108,11 +115,13 @@ export const TrabajosTable: React.FC<TrabajosTableProps> = ({
               >
                 <p className="font-medium text-xs">No se encontraron trabajos recepcionales registrados.</p>
                 <p className="text-[11px] text-slate-400 mt-1">
-                  {searchTerm
-                    ? 'Pruebe con otro término de búsqueda o filtro de estado'
-                    : userCanRegistrar
-                      ? 'Utilice el botón "Registrar Trabajo Recepcional" para dar de alta uno'
-                      : 'No cuenta con permisos o grupos activos para registrar trabajos recepcionales.'}
+                  {emptySubtitle
+                    ? emptySubtitle
+                    : searchTerm
+                      ? 'Pruebe con otro término de búsqueda o filtro de estado'
+                      : userCanRegistrar
+                        ? 'Utilice el botón "Registrar Trabajo Recepcional" para dar de alta uno'
+                        : 'No cuenta con permisos o grupos activos para registrar trabajos recepcionales.'}
                 </p>
               </td>
             </tr>

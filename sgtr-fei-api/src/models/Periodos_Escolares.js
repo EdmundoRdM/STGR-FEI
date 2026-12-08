@@ -16,8 +16,18 @@ const PeriodosEscolares = sequelize.define('PeriodosEscolares', {
         allowNull: false
     },
     Nomenclatura: {
-        type: DataTypes.STRING,
+        type: DataTypes.STRING(80),
         allowNull: false
+    },
+    Es_Vigente: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: false
+    },
+    Activo: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: true
     }
 }, {
     tableName: 'Periodos_Escolares',

@@ -7,6 +7,7 @@ const RolDirectivo = require('../src/models/RolDirectivo');
 const RolDeParticipacion = require('../src/models/Rol_de_participacion');
 const Documento = require('../src/models/Documento');
 const PeriodosEscolares = require('../src/models/Periodos_Escolares');
+const { asegurarEsquemaPeriodos } = require('../src/modules/periodos/infrastructure/periodoSchemaMigration');
 const Lugar = require('../src/models/Lugar');
 const CursoER = require('../src/models/CursoER');
 const TituloEstudio = require('../src/models/TituloEstudio');
@@ -101,6 +102,7 @@ const limpiarYPreservarCatalogos = async () => {
         console.log(` Conexión establecida con MySQL (esquema activo: ${activeDbName}).`);
 
         await sequelize.sync();
+        await asegurarEsquemaPeriodos({ force: true });
 
         await sequelize.query('SET FOREIGN_KEY_CHECKS = 0;');
         console.log(' Restricciones de claves foráneas desactivadas temporalmente.');

@@ -10,3 +10,11 @@ export {
   type CarreraFilterOption,
 } from './useTrabajosFilter';
 export { useTrabajoMutations } from './useTrabajoMutations';
+export {
+  usePeriodosAdmin,
+  PERIODO_QUERY_KEYS,
+  invalidatePeriodoRelatedQueries,
+  type SavePeriodoParams,
+  type EliminarPeriodoVariables,
+  type ConflictoReferenciasPeriodo,
+} from './usePeriodosAdmin';

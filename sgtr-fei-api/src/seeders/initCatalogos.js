@@ -6,6 +6,7 @@ const RolDirectivo = require('../models/RolDirectivo');
 const RolDeParticipacion = require('../models/Rol_de_participacion');
 const Documento = require('../models/Documento');
 const PeriodosEscolares = require('../models/Periodos_Escolares');
+const { asegurarEsquemaPeriodos } = require('../modules/periodos/infrastructure/periodoSchemaMigration');
 const Lugar = require('../models/Lugar');
 const TituloEstudio = require('../models/TituloEstudio');
 
@@ -17,6 +18,7 @@ const seedData = async () => {
         console.log(`Conexión establecida para el seeder (esquema: ${sequelize.getDatabaseName()}).`);
 
         await sequelize.sync();
+        await asegurarEsquemaPeriodos({ force: true });
         console.log('Tablas verificadas/creadas con éxito.');
 
         await Carrera.bulkCreate([

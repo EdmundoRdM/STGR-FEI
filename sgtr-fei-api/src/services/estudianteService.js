@@ -5,6 +5,7 @@ const Carrera = require('../models/Carrera');
 const CursoEREstudiante = require('../models/CursoEREstudiante');
 const EstudianteDocumento = require('../models/EstudianteDocumento');
 const EstudianteTrabajo = require('../models/EstudianteTrabajo');
+const { AppError } = require('../utils/errorHandler');
 
 const TURNOS_VALIDOS = ['Matutino', 'Vespertino'];
 const INCLUDE_CARRERA = [{ model: Carrera, attributes: ['Id_Carrera', 'NombreCarrera'] }];
@@ -82,63 +83,96 @@ const actualizarTurnoEstudiante = async (Matricula, Turno) => {
 };
 
 const actualizarEstudiante = async (Matricula, datosActualizacion) => {
-    if (!Matricula) throw new Error('La matrícula del estudiante es obligatoria');
+    if (!Matricula) throw new AppError('La matrícula del estudiante es obligatoria', 400);
 
     const estudiante = await Estudiante.findByPk(Matricula);
     if (!estudiante) {
-        throw new Error(`Estudiante con matrícula ${Matricula} no encontrado`);
+        throw new AppError(`Estudiante con matrícula ${Matricula} no encontrado`, 404);
     }
+
+    const matriculaActual = estudiante.Matricula;
+    let matriculaFinal = matriculaActual;
+
+    if (datosActualizacion.Matricula !== undefined) {
+        const nuevaMatricula = String(datosActualizacion.Matricula).trim();
+        if (!nuevaMatricula) {
+            throw new AppError('La matrícula no puede quedar vacía', 400);
+        }
+        if (nuevaMatricula !== matriculaActual) {
+            const duplicada = await Estudiante.findByPk(nuevaMatricula);
+            if (
+                duplicada &&
+                String(duplicada.Matricula).toLowerCase() !== String(matriculaActual).toLowerCase()
+            ) {
+                throw new AppError(`Ya existe otro estudiante registrado con la matrícula ${nuevaMatricula}`, 409);
+            }
+            matriculaFinal = nuevaMatricula;
+        }
+    }
+
+    const cambios = {};
 
     if (datosActualizacion.CorreoInstitucional !== undefined) {
         const correoLimpio = String(datosActualizacion.CorreoInstitucional).trim();
         if (!correoLimpio) {
-            throw new Error('El CorreoInstitucional no puede quedar vacío');
+            throw new AppError('El CorreoInstitucional no puede quedar vacío', 400);
         }
         if (correoLimpio !== estudiante.CorreoInstitucional) {
             const duplicado = await Estudiante.findOne({
                 where: {
                     CorreoInstitucional: correoLimpio,
-                    Matricula: { [Op.ne]: Matricula }
+                    Matricula: { [Op.ne]: matriculaActual }
                 }
             });
             if (duplicado) {
-                throw new Error(`Ya existe otro estudiante registrado con el correo ${correoLimpio}`);
+                throw new AppError(`Ya existe otro estudiante registrado con el correo ${correoLimpio}`, 409);
             }
         }
-        estudiante.CorreoInstitucional = correoLimpio;
+        cambios.CorreoInstitucional = correoLimpio;
     }
 
     if (datosActualizacion.NombreCompleto !== undefined) {
         const nombreLimpio = String(datosActualizacion.NombreCompleto).trim();
         if (!nombreLimpio) {
-            throw new Error('El NombreCompleto del estudiante no puede quedar vacío');
+            throw new AppError('El NombreCompleto del estudiante no puede quedar vacío', 400);
         }
-        estudiante.NombreCompleto = nombreLimpio;
+        cambios.NombreCompleto = nombreLimpio;
     }
 
     if (datosActualizacion.CorreoAlterno !== undefined) {
         const alterno = datosActualizacion.CorreoAlterno !== null ? String(datosActualizacion.CorreoAlterno).trim() : null;
-        estudiante.CorreoAlterno = alterno === '' ? null : alterno;
+        cambios.CorreoAlterno = alterno === '' ? null : alterno;
     }
 
     if (datosActualizacion.Turno !== undefined && datosActualizacion.Turno !== null && datosActualizacion.Turno !== '') {
-        estudiante.Turno = normalizarTurno(datosActualizacion.Turno);
+        cambios.Turno = normalizarTurno(datosActualizacion.Turno);
     }
 
     if (datosActualizacion.Id_Carrera !== undefined) {
         if (datosActualizacion.Id_Carrera === null || datosActualizacion.Id_Carrera === '') {
-            throw new Error('El campo Id_Carrera es obligatorio para el estudiante');
+            throw new AppError('El campo Id_Carrera es obligatorio para el estudiante', 400);
         }
         const carrera = await Carrera.findByPk(datosActualizacion.Id_Carrera);
         if (!carrera) {
-            throw new Error(`La carrera con ID ${datosActualizacion.Id_Carrera} no existe`);
+            throw new AppError(`La carrera con ID ${datosActualizacion.Id_Carrera} no existe`, 400);
         }
-        estudiante.Id_Carrera = carrera.Id_Carrera;
+        cambios.Id_Carrera = carrera.Id_Carrera;
     }
 
-    await estudiante.save();
+    if (matriculaFinal !== matriculaActual) {
+        cambios.Matricula = matriculaFinal;
+    }
 
-    return await Estudiante.findByPk(Matricula, {
+    if (Object.keys(cambios).length > 0) {
+        await sequelize.transaction(async (t) => {
+            await Estudiante.update(cambios, {
+                where: { Matricula: matriculaActual },
+                transaction: t
+            });
+        });
+    }
+
+    return await Estudiante.findByPk(matriculaFinal, {
         include: INCLUDE_CARRERA
     });
 };

@@ -111,6 +111,9 @@ export const academicoService = {
     payload: Partial<GuardarAcademicoPayload>
   ): Promise<AcademicoData> {
     const cleanPayload: Record<string, any> = { ...payload };
+    if (cleanPayload.Numero_Personal !== undefined) {
+      cleanPayload.Numero_Personal = String(cleanPayload.Numero_Personal).trim();
+    }
     if (!cleanPayload.Contrasenia || !String(cleanPayload.Contrasenia).trim()) {
       delete cleanPayload.Contrasenia;
     }
@@ -127,7 +130,10 @@ export const academicoService = {
     const response = await apiClient.put<{
       mensaje?: string;
       academico?: AcademicoData;
-    } & AcademicoData>(`/academicos/${numeroPersonal}`, cleanPayload);
+    } & AcademicoData>(
+      `/academicos/${encodeURIComponent(String(numeroPersonal))}`,
+      cleanPayload
+    );
     return response.data.academico || response.data;
   },
 
@@ -137,7 +143,7 @@ export const academicoService = {
   async eliminarAcademico(numeroPersonal: string | number): Promise<{ mensaje: string }> {
     try {
       const response = await apiClient.delete<{ mensaje: string }>(
-        `/academicos/${numeroPersonal}`
+        `/academicos/${encodeURIComponent(String(numeroPersonal))}`
       );
       addDeletedAcademico(numeroPersonal);
       return response.data;

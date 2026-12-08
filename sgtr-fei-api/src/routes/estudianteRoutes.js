@@ -132,6 +132,9 @@ router.patch('/:matricula/turno', rbacMiddleware(GRUPOS_ROLES.ADMINISTRACION_EST
  *           schema:
  *             type: object
  *             properties:
+ *               Matricula:
+ *                 type: string
+ *                 example: 's20014590'
  *               NombreCompleto:
  *                 type: string
  *                 example: 'Carlos Morales Delgado'

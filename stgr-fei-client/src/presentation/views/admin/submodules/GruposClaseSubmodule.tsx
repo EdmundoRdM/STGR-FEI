@@ -16,16 +16,27 @@ import {
   X,
   Check,
   GraduationCap,
+  CalendarRange,
 } from 'lucide-react';
 import { cursoService, type GuardarCursoPayload } from '@/services/cursos/cursoService';
 import { academicoService } from '@/services/academicos/academicoService';
 import { estudianteService } from '@/services/estudiantes/estudianteService';
 import type { GrupoClaseAdmin } from '@/domain/models/curso.types';
+import {
+  describirOrigenVigencia,
+  extraerErrorPeriodo,
+  type PeriodoEscolarDTO,
+  type PeriodoFormValues,
+} from '@/domain/models/periodo.types';
 import { CARRERAS_OPCIONES } from '@/presentation/views/profesor/constants/trabajoCatalogos';
 import { ConfirmDialog } from '@/presentation/components/ConfirmDialog';
 import { useAuth } from '@/context/AuthContext';
 import { canAccederModuloAdmin } from '@/utils/roleUtils';
+import { compararMatriculasDescendente } from '@/utils/matriculaUtils';
 import { QUERY_STALE_TIME } from '@/config/queryConfig';
+import { usePeriodosAdmin } from '@/controllers/hooks/usePeriodosAdmin';
+import { PeriodosEscolaresPanel } from './periodos/PeriodosEscolaresPanel';
+import { PeriodoFormModal } from './periodos/PeriodoFormModal';
 
 export const GruposClaseSubmodule: React.FC = () => {
   const { user } = useAuth();
@@ -48,7 +59,6 @@ export const GruposClaseSubmodule: React.FC = () => {
 
   const [grupoParaAlumnos, setGrupoParaAlumnos] = useState<GrupoClaseAdmin | null>(null);
   const [alumnoSearchTerm, setAlumnoSearchTerm] = useState('');
-  const [soloMismaCarrera, setSoloMismaCarrera] = useState(true);
   const [selectedMatriculas, setSelectedMatriculas] = useState<string[]>([]);
 
   const [confirmDeleteGrupo, setConfirmDeleteGrupo] = useState<{
@@ -58,6 +68,31 @@ export const GruposClaseSubmodule: React.FC = () => {
     isOpen: false,
     grupo: null,
   });
+
+  const [activeSection, setActiveSection] = useState<'grupos' | 'periodos'>('grupos');
+  const [isPeriodoModalOpen, setIsPeriodoModalOpen] = useState(false);
+  const [periodoToEdit, setPeriodoToEdit] = useState<PeriodoEscolarDTO | null>(null);
+  const [confirmToggleEstadoPeriodo, setConfirmToggleEstadoPeriodo] =
+    useState<PeriodoEscolarDTO | null>(null);
+  const [confirmEliminarPeriodo, setConfirmEliminarPeriodo] =
+    useState<PeriodoEscolarDTO | null>(null);
+  const [confirmDesactivarReferenciado, setConfirmDesactivarReferenciado] = useState<{
+    periodo: PeriodoEscolarDTO;
+    totalCursos: number;
+    detalle: string;
+  } | null>(null);
+
+  const {
+    periodos: periodosAdmin,
+    periodosActivos,
+    periodoVigente: periodoVigenteAdmin,
+    origenVigencia,
+    isLoading: isLoadingPeriodosAdmin,
+    savePeriodoMutation,
+    cambiarEstadoMutation,
+    eliminarPeriodoMutation,
+    refetchAll: refetchPeriodosAdmin,
+  } = usePeriodosAdmin();
 
   const {
     data: grupos = [],
@@ -231,6 +266,31 @@ export const GruposClaseSubmodule: React.FC = () => {
     });
   }, [grupos, searchTerm, carreraFilter, periodoFilter, seccionFilter]);
 
+  const periodosCatalogoFiltro = useMemo(
+    () => (periodosAdmin.length > 0 ? periodosAdmin : periodos),
+    [periodosAdmin, periodos]
+  );
+
+  const periodosDisponiblesFormulario = useMemo(() => {
+    if (periodosAdmin.length === 0) return periodos;
+    const base = [...periodosActivos];
+    const idActualGrupo = grupoToEdit
+      ? grupoToEdit.curso.Id_Periodo ?? grupoToEdit.periodo?.Id_Periodo
+      : null;
+    if (idActualGrupo) {
+      const actual = periodosAdmin.find((p) => p.Id_Periodo === Number(idActualGrupo));
+      if (actual && !base.some((p) => p.Id_Periodo === actual.Id_Periodo)) {
+        base.push(actual);
+      }
+    }
+    return base;
+  }, [periodosAdmin, periodosActivos, periodos, grupoToEdit]);
+
+  const periodoVigenteEfectivo = useMemo(
+    () => periodoVigenteAdmin ?? periodoActual ?? periodosCatalogoFiltro[0] ?? null,
+    [periodoVigenteAdmin, periodoActual, periodosCatalogoFiltro]
+  );
+
   const stats = useMemo(() => {
     let totalInscritos = 0;
     const profsSet = new Set<string>();
@@ -244,9 +304,9 @@ export const GruposClaseSubmodule: React.FC = () => {
       totalGrupos: grupos.length,
       totalInscritos,
       totalProfesores: profsSet.size,
-      periodoVigente: periodoActual?.Nomenclatura || periodos[0]?.Nomenclatura || 'Ago-Ene 2027',
+      periodoVigente: periodoVigenteEfectivo?.Nomenclatura || 'Sin periodo vigente',
     };
-  }, [grupos, periodoActual, periodos]);
+  }, [grupos, periodoVigenteEfectivo]);
 
   const estudiantesDisponiblesParaVincular = useMemo(() => {
     if (!grupoActivoAlumnos) return [];
@@ -257,22 +317,22 @@ export const GruposClaseSubmodule: React.FC = () => {
       grupoActivoAlumnos.curso.Id_Carrera ?? grupoActivoAlumnos.carrera?.Id_Carrera;
     const term = alumnoSearchTerm.toLowerCase().trim();
 
-    return todosEstudiantes.filter((est) => {
-      if (inscritosSet.has(est.Matricula.toLowerCase())) return false;
-      if (soloMismaCarrera && idCarreraGrupo) {
+    return todosEstudiantes
+      .filter((est) => {
+        if (inscritosSet.has(est.Matricula.toLowerCase())) return false;
         const estCarrera = est.Id_Carrera ?? est.Carrera?.Id_Carrera;
-        if (estCarrera && Number(estCarrera) !== Number(idCarreraGrupo)) {
+        if (!idCarreraGrupo || !estCarrera || Number(estCarrera) !== Number(idCarreraGrupo)) {
           return false;
         }
-      }
-      if (!term) return true;
-      return (
-        est.Matricula.toLowerCase().includes(term) ||
-        est.NombreCompleto.toLowerCase().includes(term) ||
-        String(est.CorreoInstitucional || '').toLowerCase().includes(term)
-      );
-    });
-  }, [grupoActivoAlumnos, todosEstudiantes, soloMismaCarrera, alumnoSearchTerm]);
+        if (!term) return true;
+        return (
+          est.Matricula.toLowerCase().includes(term) ||
+          est.NombreCompleto.toLowerCase().includes(term) ||
+          String(est.CorreoInstitucional || '').toLowerCase().includes(term)
+        );
+      })
+      .sort((a, b) => compararMatriculasDescendente(a.Matricula, b.Matricula));
+  }, [grupoActivoAlumnos, todosEstudiantes, alumnoSearchTerm]);
 
   const handleOpenCrearGrupo = () => {
     setGrupoToEdit(null);
@@ -280,7 +340,10 @@ export const GruposClaseSubmodule: React.FC = () => {
       NRC: '',
       Nombre: 'Experiencia Recepcional',
       Seccion: 1,
-      Id_Periodo: periodoActual?.Id_Periodo || periodos[0]?.Id_Periodo || 2,
+      Id_Periodo:
+        periodoVigenteEfectivo?.Id_Periodo ||
+        periodosDisponiblesFormulario[0]?.Id_Periodo ||
+        2,
       Id_Carrera: 1,
       Numero_Personal: '',
     });
@@ -296,7 +359,7 @@ export const GruposClaseSubmodule: React.FC = () => {
       Id_Periodo:
         g.curso.Id_Periodo ??
         g.periodo?.Id_Periodo ??
-        periodoActual?.Id_Periodo ??
+        periodoVigenteEfectivo?.Id_Periodo ??
         2,
       Id_Carrera: g.curso.Id_Carrera ?? g.carrera?.Id_Carrera ?? 1,
       Numero_Personal: g.profesor?.Numero_Personal
@@ -306,11 +369,48 @@ export const GruposClaseSubmodule: React.FC = () => {
     setIsGrupoModalOpen(true);
   };
 
+  const handleOpenCrearPeriodo = () => {
+    setPeriodoToEdit(null);
+    setIsPeriodoModalOpen(true);
+  };
+
+  const handleOpenEditarPeriodo = (periodo: PeriodoEscolarDTO) => {
+    setPeriodoToEdit(periodo);
+    setIsPeriodoModalOpen(true);
+  };
+
+  const handleSubmitPeriodo = async (values: PeriodoFormValues) => {
+    await savePeriodoMutation.mutateAsync({
+      id: periodoToEdit?.Id_Periodo,
+      values,
+    });
+    setIsPeriodoModalOpen(false);
+    setPeriodoToEdit(null);
+  };
+
+  const handleConfirmEliminarPeriodo = async () => {
+    if (!confirmEliminarPeriodo) return;
+    const periodo = confirmEliminarPeriodo;
+    try {
+      await eliminarPeriodoMutation.mutateAsync({ id: periodo.Id_Periodo });
+      setConfirmEliminarPeriodo(null);
+    } catch (err) {
+      const info = extraerErrorPeriodo(err);
+      setConfirmEliminarPeriodo(null);
+      if (info.status === 409 && info.tieneReferencias) {
+        setConfirmDesactivarReferenciado({
+          periodo,
+          totalCursos: info.totalCursos,
+          detalle: info.message,
+        });
+      }
+    }
+  };
+
   const handleOpenGestionarAlumnos = (g: GrupoClaseAdmin) => {
     setGrupoParaAlumnos(g);
     setAlumnoSearchTerm('');
     setSelectedMatriculas([]);
-    setSoloMismaCarrera(true);
   };
 
   const handleSubmitGrupo = (e: React.FormEvent) => {
@@ -333,7 +433,7 @@ export const GruposClaseSubmodule: React.FC = () => {
     const idPeriodo =
       grupoActivoAlumnos.curso.Id_Periodo ??
       grupoActivoAlumnos.periodo?.Id_Periodo ??
-      periodoActual?.Id_Periodo ??
+      periodoVigenteEfectivo?.Id_Periodo ??
       2;
 
     vincularLoteMutation.mutate({
@@ -353,10 +453,11 @@ export const GruposClaseSubmodule: React.FC = () => {
   };
 
   const getPeriodoNombre = (g: GrupoClaseAdmin) => {
+    const pId = g.curso.Id_Periodo ?? g.periodo?.Id_Periodo;
+    const found = periodosCatalogoFiltro.find((p) => p.Id_Periodo === Number(pId));
+    if (found) return found.Nomenclatura;
     if (g.periodo?.Nomenclatura) return g.periodo.Nomenclatura;
-    const pId = g.curso.Id_Periodo;
-    const found = periodos.find((p) => p.Id_Periodo === Number(pId));
-    return found ? found.Nomenclatura : 'Periodo Actual';
+    return 'Periodo Actual';
   };
 
   if (!canAccederModuloAdmin(user)) {
@@ -406,94 +507,175 @@ export const GruposClaseSubmodule: React.FC = () => {
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-2xl p-4 flex items-center justify-between shadow-xs">
-          <div>
+        <div className="bg-white border border-slate-200 rounded-2xl p-4 flex items-center justify-between gap-3 shadow-xs">
+          <div className="text-left min-w-0">
             <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">
               Periodo Escolar Vigente
             </p>
-            <p className="text-lg font-extrabold text-[#003882] mt-1">{stats.periodoVigente}</p>
+            <p className="text-base sm:text-lg font-extrabold text-[#003882] mt-0.5 truncate">
+              {stats.periodoVigente}
+            </p>
+            <p className="text-[11px] font-medium text-slate-500 truncate">
+              {describirOrigenVigencia(origenVigencia)}
+            </p>
+            <button
+              type="button"
+              onClick={() =>
+                setActiveSection((prev) => (prev === 'grupos' ? 'periodos' : 'grupos'))
+              }
+              className="mt-1.5 inline-flex items-center gap-1 text-xs font-bold text-[#00873e] hover:text-emerald-700 cursor-pointer"
+            >
+              <CalendarRange className="w-3.5 h-3.5" />
+              <span>
+                {activeSection === 'periodos' ? 'Ver Grupos de Clase' : 'Gestionar Periodos'}
+              </span>
+            </button>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center shrink-0">
             <Calendar className="w-5 h-5" />
           </div>
         </div>
       </div>
 
-      <div className="flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3 bg-slate-50 p-3 rounded-2xl border border-slate-200">
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Buscar grupo por NRC, nombre de clase, profesor titular o alumno inscrito..."
-            className="w-full pl-10 pr-4 py-2 bg-white border border-slate-300 rounded-xl text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#003882]"
-          />
-        </div>
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-2">
+        <button
+          type="button"
+          onClick={() => setActiveSection('grupos')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+            activeSection === 'grupos'
+              ? 'bg-[#003882] text-white shadow-xs'
+              : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
+          }`}
+        >
+          <BookOpen className="w-4 h-4" />
+          <span>Grupos de Clase ({stats.totalGrupos})</span>
+        </button>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <select
-            value={periodoFilter}
-            onChange={(e) =>
-              setPeriodoFilter(e.target.value === 'todos' ? 'todos' : Number(e.target.value))
-            }
-            className="px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs sm:text-sm font-semibold text-slate-700"
-          >
-            <option value="todos">Todos los periodos</option>
-            {periodos.map((p) => (
-              <option key={p.Id_Periodo} value={p.Id_Periodo}>
-                {p.Nomenclatura}
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={carreraFilter}
-            onChange={(e) =>
-              setCarreraFilter(e.target.value === 'todas' ? 'todas' : Number(e.target.value))
-            }
-            className="px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs sm:text-sm font-semibold text-slate-700"
-          >
-            <option value="todas">Todas las licenciaturas</option>
-            {CARRERAS_OPCIONES.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.nombre}
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={seccionFilter}
-            onChange={(e) =>
-              setSeccionFilter(e.target.value === 'todas' ? 'todas' : Number(e.target.value))
-            }
-            className="px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs sm:text-sm font-semibold text-slate-700"
-          >
-            <option value="todas">Todas las secciones</option>
-            <option value={1}>Sección 1</option>
-            <option value={2}>Sección 2</option>
-            <option value={3}>Sección 3</option>
-          </select>
-
-          <button
-            type="button"
-            onClick={() => refetchGrupos()}
-            className="p-2 rounded-xl bg-white border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
-            title="Actualizar grupos"
-          >
-            <RefreshCw className="w-4 h-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={handleOpenCrearGrupo}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#003882] hover:bg-blue-900 text-white text-xs sm:text-sm font-bold shadow-xs transition-all cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Crear Grupo de Clase</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => setActiveSection('periodos')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+            activeSection === 'periodos'
+              ? 'bg-[#003882] text-white shadow-xs'
+              : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
+          }`}
+        >
+          <Calendar className="w-4 h-4" />
+          <span>Periodos Escolares ({periodosCatalogoFiltro.length})</span>
+        </button>
       </div>
+
+      {activeSection === 'periodos' ? (
+        <PeriodosEscolaresPanel
+          periodos={periodosAdmin}
+          periodoVigente={periodoVigenteAdmin}
+          origenVigencia={origenVigencia}
+          isLoading={isLoadingPeriodosAdmin}
+          isMutating={
+            savePeriodoMutation.isPending ||
+            cambiarEstadoMutation.isPending ||
+            eliminarPeriodoMutation.isPending
+          }
+          onRefetch={refetchPeriodosAdmin}
+          onCreate={handleOpenCrearPeriodo}
+          onEdit={handleOpenEditarPeriodo}
+          onRequestToggleEstado={(p) => setConfirmToggleEstadoPeriodo(p)}
+          onRequestEliminar={(p) => setConfirmEliminarPeriodo(p)}
+        />
+      ) : (
+        <>
+          <div className="flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3 bg-slate-50 p-3 rounded-2xl border border-slate-200">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Buscar grupo por NRC, nombre de clase, profesor titular o alumno inscrito..."
+                className="w-full pl-10 pr-4 py-2 bg-white border border-slate-300 rounded-xl text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#003882]"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <select
+                value={periodoFilter}
+                onChange={(e) =>
+                  setPeriodoFilter(
+                    e.target.value === 'todos' ? 'todos' : Number(e.target.value)
+                  )
+                }
+                aria-label="Filtrar grupos por periodo escolar"
+                className="px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs sm:text-sm font-semibold text-slate-700"
+              >
+                <option value="todos">Todos los periodos</option>
+                {periodosCatalogoFiltro.map((p) => (
+                  <option key={p.Id_Periodo} value={p.Id_Periodo}>
+                    {p.Nomenclatura}
+                    {p.Activo === false ? ' (Inactivo)' : ''}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={carreraFilter}
+                onChange={(e) =>
+                  setCarreraFilter(
+                    e.target.value === 'todas' ? 'todas' : Number(e.target.value)
+                  )
+                }
+                className="px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs sm:text-sm font-semibold text-slate-700"
+              >
+                <option value="todas">Todas las licenciaturas</option>
+                {CARRERAS_OPCIONES.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nombre}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={seccionFilter}
+                onChange={(e) =>
+                  setSeccionFilter(
+                    e.target.value === 'todas' ? 'todas' : Number(e.target.value)
+                  )
+                }
+                className="px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs sm:text-sm font-semibold text-slate-700"
+              >
+                <option value="todas">Todas las secciones</option>
+                <option value={1}>Sección 1</option>
+                <option value={2}>Sección 2</option>
+                <option value={3}>Sección 3</option>
+              </select>
+
+              <button
+                type="button"
+                onClick={() => refetchGrupos()}
+                className="p-2 rounded-xl bg-white border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
+                title="Actualizar grupos"
+              >
+                <RefreshCw className="w-4 h-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveSection('periodos')}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 text-[#003882] border border-slate-300 text-xs sm:text-sm font-bold shadow-2xs transition-all cursor-pointer"
+              >
+                <CalendarRange className="w-4 h-4" />
+                <span>Periodos Escolares</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleOpenCrearGrupo}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#003882] hover:bg-blue-900 text-white text-xs sm:text-sm font-bold shadow-xs transition-all cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Crear Grupo de Clase</span>
+              </button>
+            </div>
+          </div>
 
       {isLoadingGrupos ? (
         <div className="p-12 text-center bg-white border border-slate-200 rounded-2xl text-slate-500 text-sm">
@@ -607,6 +789,8 @@ export const GruposClaseSubmodule: React.FC = () => {
           })}
         </div>
       )}
+        </>
+      )}
 
       {isGrupoModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fadeIn">
@@ -702,11 +886,13 @@ export const GruposClaseSubmodule: React.FC = () => {
                     onChange={(e) =>
                       setGrupoForm((prev) => ({ ...prev, Id_Periodo: Number(e.target.value) }))
                     }
+                    aria-label="Periodo escolar del grupo"
                     className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm bg-white"
                   >
-                    {periodos.map((p) => (
+                    {periodosDisponiblesFormulario.map((p) => (
                       <option key={p.Id_Periodo} value={p.Id_Periodo}>
                         {p.Nomenclatura}
+                        {p.Es_Vigente ? ' (Vigente)' : ''}
                       </option>
                     ))}
                   </select>
@@ -844,9 +1030,12 @@ export const GruposClaseSubmodule: React.FC = () => {
                 </div>
               </div>
 
-              <div className="flex flex-col border border-slate-200 rounded-2xl overflow-hidden bg-white">
+              <section
+                aria-label="Panel de alumnos disponibles para vincular"
+                className="flex flex-col border border-slate-200 rounded-2xl overflow-hidden bg-white"
+              >
                 <div className="px-4 py-3 bg-emerald-50/70 border-b border-emerald-200 space-y-2.5">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <UserPlus className="w-4 h-4 text-[#00873e]" />
                       <h4 className="text-xs font-extrabold text-slate-800 uppercase tracking-wider">
@@ -854,15 +1043,9 @@ export const GruposClaseSubmodule: React.FC = () => {
                       </h4>
                     </div>
 
-                    <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={soloMismaCarrera}
-                        onChange={(e) => setSoloMismaCarrera(e.target.checked)}
-                        className="rounded border-slate-300 text-[#00873e] focus:ring-[#00873e]"
-                      />
-                      <span>Solo misma carrera</span>
-                    </label>
+                    <span className="px-2 py-0.5 rounded-full bg-white border border-emerald-200 text-[11px] font-bold text-[#00873e] shrink-0">
+                      {getCarreraNombre(grupoActivoAlumnos)}
+                    </span>
                   </div>
 
                   <div className="relative">
@@ -880,8 +1063,7 @@ export const GruposClaseSubmodule: React.FC = () => {
                 <div className="divide-y divide-slate-200/80 overflow-y-auto max-h-[360px] flex-1">
                   {estudiantesDisponiblesParaVincular.length === 0 ? (
                     <div className="p-8 text-center text-xs text-slate-400 italic">
-                      No hay más estudiantes disponibles con este filtro. Puede desmarcar "Solo
-                      misma carrera" para ver alumnos de otras licenciaturas.
+                      No hay estudiantes de esta carrera disponibles para vincular con este filtro.
                     </div>
                   ) : (
                     estudiantesDisponiblesParaVincular.map((est) => {
@@ -924,7 +1106,7 @@ export const GruposClaseSubmodule: React.FC = () => {
                               const idPeriodo =
                                 grupoActivoAlumnos.curso.Id_Periodo ??
                                 grupoActivoAlumnos.periodo?.Id_Periodo ??
-                                periodoActual?.Id_Periodo ??
+                                periodoVigenteEfectivo?.Id_Periodo ??
                                 2;
                               vincularLoteMutation.mutate({
                                 idCurso: grupoActivoAlumnos.curso.Id_Curso,
@@ -962,7 +1144,7 @@ export const GruposClaseSubmodule: React.FC = () => {
                     </span>
                   </button>
                 </div>
-              </div>
+              </section>
             </div>
 
             <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex justify-end shrink-0">
@@ -992,6 +1174,101 @@ export const GruposClaseSubmodule: React.FC = () => {
         }}
         onCancel={() => setConfirmDeleteGrupo({ isOpen: false, grupo: null })}
         isLoading={deleteGrupoMutation.isPending}
+      />
+
+      {isPeriodoModalOpen && (
+        <PeriodoFormModal
+          key={periodoToEdit?.Id_Periodo ?? 'nuevo-periodo'}
+          periodoToEdit={periodoToEdit}
+          isSubmitting={savePeriodoMutation.isPending}
+          onClose={() => {
+            setIsPeriodoModalOpen(false);
+            setPeriodoToEdit(null);
+          }}
+          onSubmit={handleSubmitPeriodo}
+        />
+      )}
+
+      <ConfirmDialog
+        isOpen={Boolean(confirmToggleEstadoPeriodo)}
+        title={
+          confirmToggleEstadoPeriodo?.Activo
+            ? 'Desactivar Periodo Escolar'
+            : 'Activar Periodo Escolar'
+        }
+        message={
+          confirmToggleEstadoPeriodo?.Activo
+            ? `¿Desea desactivar el periodo "${confirmToggleEstadoPeriodo.Nomenclatura}"?${
+                confirmToggleEstadoPeriodo.esVigenteEfectivo
+                  ? ' Al desactivarlo dejará de considerarse como el periodo vigente actual.'
+                  : ''
+              }`
+            : `¿Desea activar nuevamente el periodo "${confirmToggleEstadoPeriodo?.Nomenclatura}" para habilitarlo en los catálogos?`
+        }
+        confirmText={
+          confirmToggleEstadoPeriodo?.Activo ? 'Sí, desactivar' : 'Sí, activar'
+        }
+        cancelText="Cancelar"
+        variant={confirmToggleEstadoPeriodo?.Activo ? 'warning' : 'primary'}
+        onConfirm={async () => {
+          if (!confirmToggleEstadoPeriodo) return;
+          try {
+            await cambiarEstadoMutation.mutateAsync({
+              id: confirmToggleEstadoPeriodo.Id_Periodo,
+              activo: !confirmToggleEstadoPeriodo.Activo,
+            });
+          } catch {
+            // El hook ya muestra la notificación de error
+          } finally {
+            setConfirmToggleEstadoPeriodo(null);
+          }
+        }}
+        onCancel={() => setConfirmToggleEstadoPeriodo(null)}
+        isLoading={cambiarEstadoMutation.isPending}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(confirmEliminarPeriodo)}
+        title="Eliminar Periodo Escolar"
+        message={`¿Está seguro de que desea eliminar el periodo "${confirmEliminarPeriodo?.Nomenclatura}"? Esta acción no se puede deshacer si no tiene grupos vinculados.`}
+        confirmText="Sí, eliminar"
+        cancelText="Cancelar"
+        variant="danger"
+        onConfirm={handleConfirmEliminarPeriodo}
+        onCancel={() => setConfirmEliminarPeriodo(null)}
+        isLoading={eliminarPeriodoMutation.isPending}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(confirmDesactivarReferenciado)}
+        title="Periodo con Grupos Asociados"
+        message={`El periodo "${confirmDesactivarReferenciado?.periodo.Nomenclatura}" tiene ${
+          confirmDesactivarReferenciado?.totalCursos ?? 0
+        } ${
+          confirmDesactivarReferenciado?.totalCursos === 1
+            ? 'grupo vinculado'
+            : 'grupos vinculados'
+        } y no puede eliminarse físicamente (${
+          confirmDesactivarReferenciado?.detalle || 'existen referencias activas'
+        }). ¿Desea desactivarlo en su lugar para conservar el historial?`}
+        confirmText="Desactivar periodo"
+        cancelText="Cancelar"
+        variant="warning"
+        onConfirm={async () => {
+          if (!confirmDesactivarReferenciado) return;
+          try {
+            await eliminarPeriodoMutation.mutateAsync({
+              id: confirmDesactivarReferenciado.periodo.Id_Periodo,
+              desactivarSiReferenciado: true,
+            });
+          } catch {
+            // El hook ya muestra la notificación de error
+          } finally {
+            setConfirmDesactivarReferenciado(null);
+          }
+        }}
+        onCancel={() => setConfirmDesactivarReferenciado(null)}
+        isLoading={eliminarPeriodoMutation.isPending}
       />
     </div>
   );

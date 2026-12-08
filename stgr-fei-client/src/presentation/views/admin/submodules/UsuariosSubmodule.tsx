@@ -33,19 +33,45 @@ import {
 import type { AcademicoData, ParticipanteExterno } from '@/domain/models/trabajo.types';
 import { CARRERAS_OPCIONES } from '@/presentation/views/profesor/constants/trabajoCatalogos';
 import { ConfirmDialog } from '@/presentation/components/ConfirmDialog';
+import {
+  SortableColumnHeader,
+  type TableSortOrder,
+} from '@/presentation/components/SortableColumnHeader';
 import { useAuth } from '@/context/AuthContext';
 import { canAccederModuloAdmin, resolveRoleName } from '@/utils/roleUtils';
 import { QUERY_STALE_TIME } from '@/config/queryConfig';
 
 type UsuariosTab = 'secretarias' | 'profesores' | 'externos';
+type ProfesorSortField = 'numeroPersonal' | 'nombre' | 'rol';
+
+const academicoCollator = new Intl.Collator('es-MX', {
+  numeric: true,
+  sensitivity: 'base',
+});
+
+const resolverNombreRolAcademico = (ac: AcademicoData) => {
+  const rolNombre = ac.RolDirectivo?.Nombre_Rol || ac.Rol_Directivo?.Nombre_Rol;
+  if (rolNombre) return rolNombre;
+  return resolveRoleName({
+    numeroPersonal: ac.Numero_Personal || '',
+    nombre: ac.Nombre,
+    correo: ac.CorreoInstitucional || '',
+    rol: 'Profesor',
+    Id_Rol: ac.Id_Rol ?? ac.RolDirectivo?.Id_Rol ?? ac.Rol_Directivo?.Id_Rol ?? null,
+  });
+};
 
 export const UsuariosSubmodule: React.FC = () => {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<UsuariosTab>('secretarias');
   const [searchTerm, setSearchTerm] = useState('');
+  const [noPersonalFilter, setNoPersonalFilter] = useState('');
+  const [nombreProfFilter, setNombreProfFilter] = useState('');
   const [carreraFilter, setCarreraFilter] = useState<number | 'todas'>('todas');
   const [rolFilter, setRolFilter] = useState<string>('todos');
+  const [profSortField, setProfSortField] = useState<ProfesorSortField | null>(null);
+  const [profSortOrder, setProfSortOrder] = useState<TableSortOrder>('asc');
 
   const [isSecretariaModalOpen, setIsSecretariaModalOpen] = useState(false);
   const [secretariaToEdit, setSecretariaToEdit] = useState<SecretariaData | null>(null);
@@ -269,9 +295,21 @@ export const UsuariosSubmodule: React.FC = () => {
     });
   }, [secretarias, searchTerm]);
 
+  const handleSortProfesor = (field: ProfesorSortField) => {
+    if (profSortField === field) {
+      setProfSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setProfSortField(field);
+      setProfSortOrder('asc');
+    }
+  };
+
   const filteredAcademicos = useMemo(() => {
     const term = searchTerm.toLowerCase().trim();
-    return academicos.filter((ac) => {
+    const numTerm = noPersonalFilter.toLowerCase().trim();
+    const nomTerm = nombreProfFilter.toLowerCase().trim();
+
+    const filtrados = academicos.filter((ac) => {
       const cId = ac.Id_Carrera ?? ac.Carrera?.Id_Carrera;
       if (carreraFilter !== 'todas' && Number(cId) !== Number(carreraFilter)) {
         return false;
@@ -282,8 +320,15 @@ export const UsuariosSubmodule: React.FC = () => {
         if (rolFilter !== 'profesor' && Number(rId) !== Number(rolFilter)) return false;
       }
 
-      if (!term) return true;
       const full = `${ac.Nombre} ${ac.ApellidoP} ${ac.ApellidoM || ''}`.toLowerCase();
+      if (numTerm && !String(ac.Numero_Personal || '').toLowerCase().includes(numTerm)) {
+        return false;
+      }
+      if (nomTerm && !full.includes(nomTerm)) {
+        return false;
+      }
+
+      if (!term) return true;
       return (
         full.includes(term) ||
         String(ac.Numero_Personal || '').toLowerCase().includes(term) ||
@@ -291,7 +336,45 @@ export const UsuariosSubmodule: React.FC = () => {
         String(ac.Carrera?.NombreCarrera || '').toLowerCase().includes(term)
       );
     });
-  }, [academicos, searchTerm, carreraFilter, rolFilter]);
+
+    if (!profSortField) {
+      return filtrados;
+    }
+
+    const factor = profSortOrder === 'asc' ? 1 : -1;
+    return [...filtrados].sort((a, b) => {
+      if (profSortField === 'numeroPersonal') {
+        return (
+          factor *
+          academicoCollator.compare(
+            String(a.Numero_Personal || ''),
+            String(b.Numero_Personal || '')
+          )
+        );
+      }
+      if (profSortField === 'rol') {
+        return (
+          factor *
+          academicoCollator.compare(
+            resolverNombreRolAcademico(a),
+            resolverNombreRolAcademico(b)
+          )
+        );
+      }
+      const nomA = `${a.Nombre} ${a.ApellidoP} ${a.ApellidoM || ''}`.trim();
+      const nomB = `${b.Nombre} ${b.ApellidoP} ${b.ApellidoM || ''}`.trim();
+      return factor * academicoCollator.compare(nomA, nomB);
+    });
+  }, [
+    academicos,
+    searchTerm,
+    noPersonalFilter,
+    nombreProfFilter,
+    carreraFilter,
+    rolFilter,
+    profSortField,
+    profSortOrder,
+  ]);
 
   const filteredExternos = useMemo(() => {
     const term = searchTerm.toLowerCase().trim();
@@ -448,17 +531,7 @@ export const UsuariosSubmodule: React.FC = () => {
     return found ? found.nombre : 'Adscripción General FEI';
   };
 
-  const getRolNombre = (ac: AcademicoData) => {
-    const rolNombre = ac.RolDirectivo?.Nombre_Rol || ac.Rol_Directivo?.Nombre_Rol;
-    if (rolNombre) return rolNombre;
-    return resolveRoleName({
-      numeroPersonal: ac.Numero_Personal || '',
-      nombre: ac.Nombre,
-      correo: ac.CorreoInstitucional || '',
-      rol: 'Profesor',
-      Id_Rol: ac.Id_Rol ?? ac.RolDirectivo?.Id_Rol ?? ac.Rol_Directivo?.Id_Rol ?? null,
-    });
-  };
+  const getRolNombre = (ac: AcademicoData) => resolverNombreRolAcademico(ac);
 
   if (!canAccederModuloAdmin(user)) {
     return null;
@@ -745,12 +818,73 @@ export const UsuariosSubmodule: React.FC = () => {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-slate-100/90 border-b border-slate-200 text-[11px] font-extrabold text-slate-600 uppercase tracking-wider">
-                  <th className="py-3.5 px-4">No. Personal</th>
-                  <th className="py-3.5 px-4">Grado y Nombre</th>
-                  <th className="py-3.5 px-4">Correo Institucional</th>
-                  <th className="py-3.5 px-4">Licenciatura Adscrita</th>
-                  <th className="py-3.5 px-4">Cargo / Rol</th>
-                  <th className="py-3.5 px-4 text-right">Acciones</th>
+                  <SortableColumnHeader
+                    label="No. Personal"
+                    isActive={profSortField === 'numeroPersonal'}
+                    sortOrder={profSortOrder}
+                    onSort={() => handleSortProfesor('numeroPersonal')}
+                    accentColorClass="text-[#00873e]"
+                    title="Ordenar por número de personal"
+                  />
+                  <SortableColumnHeader
+                    label="Grado y Nombre"
+                    isActive={profSortField === 'nombre'}
+                    sortOrder={profSortOrder}
+                    onSort={() => handleSortProfesor('nombre')}
+                    accentColorClass="text-[#00873e]"
+                    title="Ordenar por nombre del profesor"
+                  />
+                  <th scope="col" className="py-3 px-4">Correo Institucional</th>
+                  <th scope="col" className="py-3 px-4">Licenciatura Adscrita</th>
+                  <SortableColumnHeader
+                    label="Cargo / Rol"
+                    isActive={profSortField === 'rol'}
+                    sortOrder={profSortOrder}
+                    onSort={() => handleSortProfesor('rol')}
+                    accentColorClass="text-[#00873e]"
+                    title="Ordenar por cargo o rol"
+                  />
+                  <th scope="col" className="py-3 px-4 text-right">Acciones</th>
+                </tr>
+                <tr className="bg-slate-50/90 border-b border-slate-200">
+                  <th className="py-2 px-3 font-normal">
+                    <input
+                      type="text"
+                      value={noPersonalFilter}
+                      onChange={(e) => setNoPersonalFilter(e.target.value)}
+                      placeholder="Filtrar no. personal..."
+                      aria-label="Filtrar columna número de personal"
+                      className="w-full min-w-[115px] px-2.5 py-1 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 font-mono placeholder:font-sans focus:outline-none focus:ring-2 focus:ring-[#00873e]"
+                    />
+                  </th>
+                  <th className="py-2 px-3 font-normal">
+                    <input
+                      type="text"
+                      value={nombreProfFilter}
+                      onChange={(e) => setNombreProfFilter(e.target.value)}
+                      placeholder="Filtrar nombre..."
+                      aria-label="Filtrar columna grado y nombre"
+                      className="w-full min-w-[140px] px-2.5 py-1 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#00873e]"
+                    />
+                  </th>
+                  <th colSpan={2} />
+                  <th className="py-2 px-3 font-normal">
+                    <select
+                      value={rolFilter}
+                      onChange={(e) => setRolFilter(e.target.value)}
+                      aria-label="Filtrar columna cargo o rol"
+                      className="w-full min-w-[145px] px-2 py-1 bg-white border border-slate-300 rounded-lg text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#00873e]"
+                    >
+                      <option value="todos">Todos los cargos</option>
+                      <option value="profesor">Solo Profesores</option>
+                      <option value="1">Director de la Facultad</option>
+                      <option value="2">Secretario Académico</option>
+                      <option value="3">Jefe de Carrera</option>
+                      <option value="4">Coordinador Académico</option>
+                      <option value="5">Administrador</option>
+                    </select>
+                  </th>
+                  <th />
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200/70 text-xs sm:text-sm">
@@ -961,18 +1095,21 @@ export const UsuariosSubmodule: React.FC = () => {
             <form onSubmit={handleSubmitSecretaria} className="p-6 space-y-4 text-left">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label
+                    htmlFor="secretaria-numero-personal-input"
+                    className="block text-xs font-bold text-slate-700 mb-1"
+                  >
                     Número de Personal *
                   </label>
                   <input
+                    id="secretaria-numero-personal-input"
                     type="text"
-                    disabled={!!secretariaToEdit}
                     value={secForm.Numero_Personal}
                     onChange={(e) =>
                       setSecForm((prev) => ({ ...prev, Numero_Personal: e.target.value }))
                     }
                     placeholder="Ej. SEC_0002"
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm disabled:bg-slate-100 disabled:text-slate-500"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
                     required
                   />
                 </div>
@@ -1118,18 +1255,21 @@ export const UsuariosSubmodule: React.FC = () => {
             <form onSubmit={handleSubmitProfesor} className="p-6 space-y-4 text-left">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label
+                    htmlFor="profesor-numero-personal-input"
+                    className="block text-xs font-bold text-slate-700 mb-1"
+                  >
                     Número de Personal *
                   </label>
                   <input
+                    id="profesor-numero-personal-input"
                     type="text"
-                    disabled={!!profesorToEdit}
                     value={profForm.Numero_Personal}
                     onChange={(e) =>
                       setProfForm((prev) => ({ ...prev, Numero_Personal: e.target.value }))
                     }
                     placeholder="Ej. 0017 o 24589"
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm disabled:bg-slate-100 disabled:text-slate-500"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
                     required
                   />
                 </div>

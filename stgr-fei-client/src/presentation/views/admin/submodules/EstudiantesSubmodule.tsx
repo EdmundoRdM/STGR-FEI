@@ -21,16 +21,38 @@ import {
 import type { EstudianteData } from '@/domain/models/trabajo.types';
 import { CARRERAS_OPCIONES } from '@/presentation/views/profesor/constants/trabajoCatalogos';
 import { ConfirmDialog } from '@/presentation/components/ConfirmDialog';
+import {
+  SortableColumnHeader,
+  type TableSortOrder,
+} from '@/presentation/components/SortableColumnHeader';
 import { useAuth } from '@/context/AuthContext';
 import { canAccederModuloAdmin } from '@/utils/roleUtils';
+import { compararMatriculasDescendente } from '@/utils/matriculaUtils';
 import { QUERY_STALE_TIME } from '@/config/queryConfig';
+
+type EstudianteSortField = 'matricula' | 'nombre' | 'licenciatura';
+
+const estudianteTextCollator = new Intl.Collator('es-MX', {
+  numeric: true,
+  sensitivity: 'base',
+});
+
+const resolverCarreraNombreEstudiante = (est: EstudianteData) => {
+  if (est.Carrera?.NombreCarrera) return est.Carrera.NombreCarrera;
+  const found = CARRERAS_OPCIONES.find((c) => c.id === Number(est.Id_Carrera));
+  return found ? found.nombre : 'Sin carrera asignada';
+};
 
 export const EstudiantesSubmodule: React.FC = () => {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState('');
+  const [matriculaFilter, setMatriculaFilter] = useState('');
+  const [nombreFilter, setNombreFilter] = useState('');
   const [carreraFilter, setCarreraFilter] = useState<number | 'todas'>('todas');
   const [turnoFilter, setTurnoFilter] = useState<'todos' | 'Matutino' | 'Vespertino'>('todos');
+  const [sortField, setSortField] = useState<EstudianteSortField>('matricula');
+  const [sortOrder, setSortOrder] = useState<TableSortOrder>('desc');
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [estudianteToEdit, setEstudianteToEdit] = useState<EstudianteData | null>(null);
@@ -100,14 +122,32 @@ export const EstudiantesSubmodule: React.FC = () => {
     },
   });
 
+  const handleSort = (field: EstudianteSortField) => {
+    if (sortField === field) {
+      setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortField(field);
+      setSortOrder(field === 'matricula' ? 'desc' : 'asc');
+    }
+  };
+
   const filteredEstudiantes = useMemo(() => {
     const term = searchTerm.toLowerCase().trim();
-    return estudiantes.filter((est) => {
+    const matTerm = matriculaFilter.toLowerCase().trim();
+    const nomTerm = nombreFilter.toLowerCase().trim();
+
+    const filtrados = estudiantes.filter((est) => {
       const cId = est.Id_Carrera ?? est.Carrera?.Id_Carrera;
       if (carreraFilter !== 'todas' && Number(cId) !== Number(carreraFilter)) {
         return false;
       }
       if (turnoFilter !== 'todos' && (est.Turno || 'Matutino') !== turnoFilter) {
+        return false;
+      }
+      if (matTerm && !String(est.Matricula || '').toLowerCase().includes(matTerm)) {
+        return false;
+      }
+      if (nomTerm && !String(est.NombreCompleto || '').toLowerCase().includes(nomTerm)) {
         return false;
       }
       if (!term) return true;
@@ -118,7 +158,34 @@ export const EstudiantesSubmodule: React.FC = () => {
         String(est.CorreoAlterno || '').toLowerCase().includes(term)
       );
     });
-  }, [estudiantes, searchTerm, carreraFilter, turnoFilter]);
+
+    return [...filtrados].sort((a, b) => {
+      if (sortField === 'matricula') {
+        const cmpDesc = compararMatriculasDescendente(a.Matricula, b.Matricula);
+        return sortOrder === 'desc' ? cmpDesc : -cmpDesc;
+      }
+      const factor = sortOrder === 'asc' ? 1 : -1;
+      if (sortField === 'licenciatura') {
+        return (
+          factor *
+          estudianteTextCollator.compare(
+            resolverCarreraNombreEstudiante(a),
+            resolverCarreraNombreEstudiante(b)
+          )
+        );
+      }
+      return factor * estudianteTextCollator.compare(a.NombreCompleto || '', b.NombreCompleto || '');
+    });
+  }, [
+    estudiantes,
+    searchTerm,
+    matriculaFilter,
+    nombreFilter,
+    carreraFilter,
+    turnoFilter,
+    sortField,
+    sortOrder,
+  ]);
 
   const stats = useMemo(() => {
     const matutino = estudiantes.filter((e) => (e.Turno || 'Matutino') === 'Matutino').length;
@@ -176,11 +243,7 @@ export const EstudiantesSubmodule: React.FC = () => {
     });
   };
 
-  const getCarreraNombre = (est: EstudianteData) => {
-    if (est.Carrera?.NombreCarrera) return est.Carrera.NombreCarrera;
-    const found = CARRERAS_OPCIONES.find((c) => c.id === Number(est.Id_Carrera));
-    return found ? found.nombre : 'Sin carrera asignada';
-  };
+  const getCarreraNombre = (est: EstudianteData) => resolverCarreraNombreEstudiante(est);
 
   if (!canAccederModuloAdmin(user)) {
     return null;
@@ -289,12 +352,72 @@ export const EstudiantesSubmodule: React.FC = () => {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-slate-100/90 border-b border-slate-200 text-[11px] font-extrabold text-slate-600 uppercase tracking-wider">
-                <th className="py-3.5 px-4">Matrícula</th>
-                <th className="py-3.5 px-4">Nombre Completo</th>
-                <th className="py-3.5 px-4">Licenciatura</th>
-                <th className="py-3.5 px-4">Correos de Contacto</th>
-                <th className="py-3.5 px-4">Turno</th>
-                <th className="py-3.5 px-4 text-right">Acciones</th>
+                <SortableColumnHeader
+                  label="Matrícula"
+                  isActive={sortField === 'matricula'}
+                  sortOrder={sortOrder}
+                  onSort={() => handleSort('matricula')}
+                  title="Ordenar por matrícula"
+                />
+                <SortableColumnHeader
+                  label="Nombre Completo"
+                  isActive={sortField === 'nombre'}
+                  sortOrder={sortOrder}
+                  onSort={() => handleSort('nombre')}
+                  title="Ordenar por nombre completo"
+                />
+                <SortableColumnHeader
+                  label="Licenciatura"
+                  isActive={sortField === 'licenciatura'}
+                  sortOrder={sortOrder}
+                  onSort={() => handleSort('licenciatura')}
+                  title="Ordenar por licenciatura"
+                />
+                <th scope="col" className="py-3 px-4">Correos de Contacto</th>
+                <th scope="col" className="py-3 px-4">Turno</th>
+                <th scope="col" className="py-3 px-4 text-right">Acciones</th>
+              </tr>
+              <tr className="bg-slate-50/90 border-b border-slate-200">
+                <th className="py-2 px-3 font-normal">
+                  <input
+                    type="text"
+                    value={matriculaFilter}
+                    onChange={(e) => setMatriculaFilter(e.target.value)}
+                    placeholder="Filtrar matrícula..."
+                    aria-label="Filtrar columna matrícula"
+                    className="w-full min-w-[115px] px-2.5 py-1 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 font-mono placeholder:font-sans focus:outline-none focus:ring-2 focus:ring-[#003882]"
+                  />
+                </th>
+                <th className="py-2 px-3 font-normal">
+                  <input
+                    type="text"
+                    value={nombreFilter}
+                    onChange={(e) => setNombreFilter(e.target.value)}
+                    placeholder="Filtrar nombre..."
+                    aria-label="Filtrar columna nombre completo"
+                    className="w-full min-w-[140px] px-2.5 py-1 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#003882]"
+                  />
+                </th>
+                <th className="py-2 px-3 font-normal">
+                  <select
+                    value={carreraFilter}
+                    onChange={(e) =>
+                      setCarreraFilter(
+                        e.target.value === 'todas' ? 'todas' : Number(e.target.value)
+                      )
+                    }
+                    aria-label="Filtrar columna licenciatura"
+                    className="w-full min-w-[145px] px-2 py-1 bg-white border border-slate-300 rounded-lg text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#003882]"
+                  >
+                    <option value="todas">Todas</option>
+                    {CARRERAS_OPCIONES.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.nombre}
+                      </option>
+                    ))}
+                  </select>
+                </th>
+                <th colSpan={3} />
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200/70 text-xs sm:text-sm">
@@ -406,12 +529,15 @@ export const EstudiantesSubmodule: React.FC = () => {
             <form onSubmit={handleSubmit} className="p-6 space-y-4 text-left">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label
+                    htmlFor="estudiante-matricula-input"
+                    className="block text-xs font-bold text-slate-700 mb-1"
+                  >
                     Matrícula *
                   </label>
                   <input
+                    id="estudiante-matricula-input"
                     type="text"
-                    disabled={!!estudianteToEdit}
                     value={form.Matricula}
                     onChange={(e) => {
                       const mat = e.target.value;
@@ -427,7 +553,7 @@ export const EstudiantesSubmodule: React.FC = () => {
                       }));
                     }}
                     placeholder="Ej. zs21010099"
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm disabled:bg-slate-100 disabled:text-slate-500 font-mono"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-mono"
                     required
                   />
                 </div>

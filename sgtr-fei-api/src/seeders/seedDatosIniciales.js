@@ -24,6 +24,7 @@ const EstadoTrabajoRecepcional = require('../models/EstadoTrabajoRecepcional');
 const TituloEstudio = require('../models/TituloEstudio');
 const DirectorEnTurno = require('../models/DirectorEnTurno');
 const estadoTrabajoService = require('../services/estadoTrabajoService');
+const { asegurarEsquemaPeriodos } = require('../modules/periodos/infrastructure/periodoSchemaMigration');
 
 const seedDatosIniciales = async () => {
     try {
@@ -32,6 +33,7 @@ const seedDatosIniciales = async () => {
         console.log('Conexión establecida correctamente.');
 
         await sequelize.sync();
+        await asegurarEsquemaPeriodos({ force: true });
         console.log('Esquema de base de datos sincronizado correctamente.');
 
         // Asegurar normalización: eliminar columnas redundantes de nombre si existieran previamente

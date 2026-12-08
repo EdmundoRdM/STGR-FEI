@@ -18,6 +18,11 @@ const AdminLandingView = lazy(() =>
     default: m.AdminLandingView,
   }))
 );
+const HistorialView = lazy(() =>
+  import('@/presentation/views/historial/HistorialView').then((m) => ({
+    default: m.HistorialView,
+  }))
+);
 
 const RouteLoadingFallback: React.FC = () => (
   <div className="min-h-screen flex items-center justify-center bg-slate-50">
@@ -45,6 +50,7 @@ export const AppRoutes: React.FC = () => {
 
         <Route element={<ProtectedRoute />}>
           <Route path="/dashboard" element={<MaestroLandingView />} />
+          <Route path="/historial" element={<HistorialView />} />
         </Route>
 
         <Route element={<ProtectedRoute allowedRoles={['Administrador']} />}>

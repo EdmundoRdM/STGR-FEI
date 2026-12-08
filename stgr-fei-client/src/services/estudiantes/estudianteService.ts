@@ -1,4 +1,4 @@
-import { apiClient } from '@/services/api/apiClient';
+import { apiClient, ApiClientError } from '@/services/api/apiClient';
 import type { EstudianteData } from '@/domain/models/trabajo.types';
 import { CARRERAS_OPCIONES } from '@/presentation/views/profesor/constants/trabajoCatalogos';
 
@@ -123,7 +123,10 @@ export const estudianteService = {
       } & EstudianteData>(`/estudiantes/${encodeURIComponent(matricula)}`, payload);
       removeOverride(matricula);
       return response.data.estudiante || response.data;
-    } catch {
+    } catch (error) {
+      if (error instanceof ApiClientError || (error as { response?: unknown })?.response) {
+        throw error;
+      }
       // Si el backend solo expone PATCH /estudiantes/:matricula/turno, sincronizamos turno en BD y persistimos el resto
       if (payload.Turno) {
         try {

@@ -1,5 +1,6 @@
 import React from 'react';
-import { Search, Plus, RefreshCw, GraduationCap, Users, Clock } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Search, Plus, RefreshCw, GraduationCap, Users, Clock, History } from 'lucide-react';
 import type {
   StatusFilter,
   StatusCounts,
@@ -66,6 +67,7 @@ export const TrabajosToolbar: React.FC<TrabajosToolbarProps> = ({
   userCanRegistrar,
   onRegistrar,
 }) => {
+  const navigate = useNavigate();
   const showBorradorTab =
     canSeeBorradores !== undefined
       ? canSeeBorradores
@@ -101,32 +103,43 @@ export const TrabajosToolbar: React.FC<TrabajosToolbarProps> = ({
 
   return (
     <div className="w-full flex flex-col gap-3 mb-4">
-      <div
-        className="w-full flex flex-wrap items-center gap-1.5 sm:gap-2 pb-2.5 border-b border-slate-200/80"
-        role="tablist"
-        aria-label="Filtrar trabajos por estado"
-      >
-        {tabs
-          .filter((tab) => tab.show)
-          .map((tab) => {
-            const isActive = statusFilter === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => onStatusFilterChange(tab.id)}
-                className={`px-3.5 sm:px-4 py-1.5 rounded-full text-xs transition-all cursor-pointer select-none whitespace-nowrap ${
-                  isActive
-                    ? 'bg-[#22a353] text-white font-bold shadow-xs'
-                    : 'bg-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-medium'
-                }`}
-              >
-                {tab.label} ({tab.count})
-              </button>
-            );
-          })}
+      <div className="w-full flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200/80">
+        <div
+          className="flex flex-wrap items-center gap-1.5 sm:gap-2"
+          role="tablist"
+          aria-label="Filtrar trabajos por estado"
+        >
+          {tabs
+            .filter((tab) => tab.show)
+            .map((tab) => {
+              const isActive = statusFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => onStatusFilterChange(tab.id)}
+                  className={`px-3.5 sm:px-4 py-1.5 rounded-full text-xs transition-all cursor-pointer select-none whitespace-nowrap ${
+                    isActive
+                      ? 'bg-[#22a353] text-white font-bold shadow-xs'
+                      : 'bg-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-medium'
+                  }`}
+                >
+                  {tab.label} ({tab.count})
+                </button>
+              );
+            })}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => navigate('/historial')}
+          className="ml-auto inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-1.5 rounded-lg bg-[#003882] hover:bg-[#002b66] active:scale-[0.99] text-white text-xs font-semibold shadow-xs transition-all cursor-pointer whitespace-nowrap shrink-0"
+        >
+          <History className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>Historial</span>
+        </button>
       </div>
 
       <div className="w-full flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">

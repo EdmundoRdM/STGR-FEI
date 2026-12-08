@@ -116,6 +116,9 @@ router.get('/:id', secretariaController.obtenerPorId);
  *           schema:
  *             type: object
  *             properties:
+ *               Numero_Personal:
+ *                 type: string
+ *                 example: 'S002'
  *               Nombre:
  *                 type: string
  *                 example: 'Carmen María'

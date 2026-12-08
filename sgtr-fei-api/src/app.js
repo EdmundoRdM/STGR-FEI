@@ -51,6 +51,8 @@ const documentoRoutes = require('./routes/documentoRoutes');
 const cursoRoutes = require('./routes/cursoRoutes');
 const participanteExternoRoutes = require('./routes/participanteExternoRoutes');
 const directorTurnoRoutes = require('./routes/directorTurnoRoutes');
+const historialRoutes = require('./routes/historialRoutes');
+const { router: periodoRoutes, asegurarEsquemaPeriodos } = require('./modules/periodos');
 
 const swaggerUi = require('swagger-ui-express');
 const swaggerSpec = require('./config/swagger');
@@ -60,7 +62,6 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const esProduccion = process.env.NODE_ENV === 'production';
 
-// Validar secreto JWT desde el arranque
 getJwtSecret();
 
 if (esProduccion || process.env.TRUST_PROXY === 'true') {
@@ -104,7 +105,6 @@ app.use(express.json({ limit: '1mb' }));
 app.use(sanitizarEntradas);
 app.use('/api', apiLimiter);
 
-// Documentación Swagger: deshabilitada en producción salvo ENABLE_SWAGGER=true (y restringida a ADMIN)
 const swaggerHabilitado = !esProduccion || process.env.ENABLE_SWAGGER === 'true';
 if (swaggerHabilitado) {
     const proteccionDocs = esProduccion
@@ -124,6 +124,8 @@ if (swaggerHabilitado) {
 
 app.use('/api/estudiantes', estudianteRoutes);
 app.use('/api/academicos', academicoRoutes);
+app.use('/api/trabajos/historial', historialRoutes);
+app.use('/api/historial', historialRoutes);
 app.use('/api/trabajos', trabajoRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/participantes', participanteRoutes);
@@ -133,6 +135,7 @@ app.use('/api/secretarias', secretariaRoutes);
 app.use('/api/bitacora', bitacoraRoutes);
 app.use('/api/documentos', documentoRoutes);
 app.use('/api/cursos', cursoRoutes);
+app.use('/api/periodos', periodoRoutes);
 app.use('/api/directores-turno', directorTurnoRoutes);
 
 app.get('/api/health', (req, res) => {
@@ -148,6 +151,7 @@ const startServer = async () => {
         console.log('Conexión a MySQL establecida exitosamente.');
 
         await sequelize.sync();
+        await asegurarEsquemaPeriodos();
         console.log('Modelos sincronizados con la base de datos.');
 
         app.listen(PORT, () => {

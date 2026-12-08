@@ -25,6 +25,10 @@ export interface PeriodoEscolar {
   Nomenclatura: string;
   Fecha_inicio: string;
   Fecha_fin: string;
+  Es_Vigente?: boolean;
+  Activo?: boolean;
+  esVigenteEfectivo?: boolean;
+  totalCursos?: number;
 }
 
 export interface GrupoProfesor {

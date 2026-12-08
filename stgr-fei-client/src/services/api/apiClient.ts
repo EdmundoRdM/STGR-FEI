@@ -6,12 +6,14 @@ import { isTokenExpired, sessionManager } from '@/services/auth/sessionManager';
 export class ApiClientError extends Error {
   status?: number;
   code?: string;
+  data?: unknown;
 
-  constructor(message: string, status?: number, code?: string) {
+  constructor(message: string, status?: number, code?: string, data?: unknown) {
     super(message);
     this.name = 'ApiClientError';
     this.status = status;
     this.code = code;
+    this.data = data;
   }
 }
 
@@ -146,6 +148,8 @@ apiClient.interceptors.response.use(
       return Promise.reject(new ApiClientError(rateLimitMsg, 429, error.code));
     }
 
-    return Promise.reject(new ApiClientError(errorMessage, status, error.code));
+    return Promise.reject(
+      new ApiClientError(errorMessage, status, error.code, error.response?.data)
+    );
   }
 );

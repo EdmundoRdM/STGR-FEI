@@ -130,6 +130,9 @@ router.get('/', academicoController.listar);
  *           schema:
  *             type: object
  *             properties:
+ *               Numero_Personal:
+ *                 type: string
+ *                 example: '24590'
  *               Nombre:
  *                 type: string
  *               ApellidoP:

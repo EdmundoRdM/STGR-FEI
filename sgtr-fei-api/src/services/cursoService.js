@@ -26,6 +26,7 @@ const validarSeccion = (seccion) => {
  * Resuelve y valida un periodo escolar a partir de Id_Periodo o Periodo (ID o Nomenclatura).
  */
 const resolverPeriodoEscolar = async (valorPeriodo, usarActualPorDefecto = false) => {
+    await periodoService.asegurarEsquema();
     if (valorPeriodo === undefined || valorPeriodo === null || valorPeriodo === '') {
         if (!usarActualPorDefecto) return null;
         const actual = await periodoService.obtenerPeriodoActual();
@@ -371,6 +372,10 @@ const inscribirEstudianteACurso = async ({ Id_Curso, NRC, Matricula, Id_Periodo 
     if (!Matricula) throw new Error('El campo Matricula es obligatorio');
     const estudiante = await Estudiante.findByPk(Matricula);
     if (!estudiante) throw new Error('Estudiante no encontrado');
+
+    if (curso.Id_Carrera && Number(estudiante.Id_Carrera) !== Number(curso.Id_Carrera)) {
+        throw new Error('No se permite vincular estudiantes de una carrera distinta a la del grupo');
+    }
 
     let idPeriodoFinal = Id_Periodo || curso.Id_Periodo;
     if (!idPeriodoFinal) {
